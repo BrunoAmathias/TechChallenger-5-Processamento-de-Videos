@@ -19,10 +19,11 @@ As rotas em `/api/videos` exigem o token, pelo cookie ou pelo cabeçalho `Author
 |---|---|---|---|
 | `POST /api/videos` | Formulário `multipart/form-data` com um arquivo no campo `video` | 202, dados do vídeo com status `na_fila` | 400 `arquivo_ausente`, 413 `arquivo_grande`, 415 `formato_nao_suportado`, 422 `arquivo_vazio` |
 | `GET /api/videos?limite=50` | `limite` opcional, de 1 a 500 | 200, `videos`, do mais novo para o mais antigo, e `tamanho_maximo` em bytes | 400 `limite_invalido` |
+| `GET /api/videos/{id}/zip` | | 200, arquivo `.zip` com uma imagem PNG por segundo de vídeo | 404 `video_nao_encontrado`, 409 `sem_resultado` |
 
 São aceitos mp4, mov, avi, mkv, webm, wmv e flv, conferidos pela extensão e pelo início do conteúdo. O limite é de 500 MB por arquivo e pode ser mudado com `TAMANHO_MAXIMO_MB` no `.env`. Para enviar vários vídeos, faça uma chamada para cada um.
 
-Cada usuário só vê os próprios vídeos. O status é `na_fila`, `processando`, `concluido` ou `erro`. No último caso, `motivo_erro` traz a explicação.
+Cada usuário só vê e baixa os próprios vídeos: o de outra pessoa responde 404, como se não existisse. O status é `na_fila`, `processando`, `concluido` ou `erro`. Com `concluido`, `imagens` traz a quantidade extraída. Com `erro`, `motivo_erro` traz a explicação.
 
 ## Formato dos erros
 
@@ -54,4 +55,6 @@ curl -H 'Content-Type: application/json' \
 curl -H 'Authorization: Bearer <token>' -F 'video=@praia.mp4' http://localhost:8080/api/videos
 
 curl -H 'Authorization: Bearer <token>' http://localhost:8080/api/videos
+
+curl -H 'Authorization: Bearer <token>' -OJ http://localhost:8080/api/videos/<id>/zip
 ```

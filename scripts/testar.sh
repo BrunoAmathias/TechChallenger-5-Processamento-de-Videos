@@ -5,6 +5,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if ! command -v ffmpeg >/dev/null; then
+    echo "Instale o ffmpeg para rodar os testes do processador." >&2
+    exit 1
+fi
+
 minimo=80
 perfil=$(mktemp)
 compose() {

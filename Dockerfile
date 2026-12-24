@@ -20,7 +20,8 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=6 \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/saude/pronto || exit 1
 
 FROM base AS processador
-RUN apk add --no-cache ffmpeg
+RUN apk add --no-cache ffmpeg && mkdir -m 700 /trabalho && chown app /trabalho
+ENV PASTA_DE_TRABALHO=/trabalho
 COPY --from=compilacao /servico /servico
 USER app
 ENTRYPOINT ["/servico"]

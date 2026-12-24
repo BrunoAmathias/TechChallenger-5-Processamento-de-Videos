@@ -9,6 +9,9 @@
 **Consequências.**
 - O envio de vídeos não depende do RabbitMQ no ar. Por isso, ele não conta na verificação de saúde do serviço de vídeos.
 - Uma mensagem pode ser entregue mais de uma vez, então todo consumidor precisa ser idempotente.
-- O limite é de três novas entregas. Depois disso, o pedido vai para `processador.falhas`.
+- O limite é de três novas entregas por pedido. Depois disso, ele vai para `processador.falhas`. Contam as quedas do processador e as falhas do próprio pedido. Não contam o armazenamento fora do ar nem o encerramento normal do processador.
+- Essa diferença depende de como a mensagem é devolvida. Desde o RabbitMQ 4.3, nas filas quorum, [só `basic.reject` conta para o limite, e `basic.nack` não](https://www.rabbitmq.com/docs/4.3/quorum-queues).
+- As demais filas ficam sem limite, por uma política do RabbitMQ. Uma mudança de status só sai da fila depois de gravada.
+- O `.zip` tem sempre o mesmo endereço para um vídeo. Se o pedido for repetido depois de pronto, o processador só repete o aviso.
 - O RabbitMQ devolve à fila mensagens sem confirmação por 30 minutos (valor padrão). O tempo máximo por vídeo precisa ficar abaixo disso.
 - Com uma única instância local, a fila sobrevive à reinicialização, mas não à perda do disco.

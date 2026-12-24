@@ -24,6 +24,12 @@ var (
 	ErrArquivoGrande       = errors.New("arquivo acima do tamanho máximo")
 )
 
+// Erros esperados no download do resultado.
+var (
+	ErrVideoNaoEncontrado = errors.New("vídeo não encontrado")
+	ErrSemResultado       = errors.New("o vídeo ainda não tem resultado")
+)
+
 // Status é a situação de um vídeo.
 type Status string
 
@@ -53,6 +59,15 @@ type Video struct {
 	MotivoErro   string
 	CriadoEm     time.Time
 	AtualizadoEm time.Time
+
+	// ChaveResultado e Imagens só existem em um vídeo concluído.
+	ChaveResultado string
+	Imagens        int
+}
+
+// NomeResultado é o nome do .zip entregue ao usuário.
+func (v Video) NomeResultado() string {
+	return strings.TrimSuffix(v.NomeArquivo, path.Ext(v.NomeArquivo)) + ".zip"
 }
 
 // NovoVideo confere o nome e o início do arquivo e cria um vídeo na fila. O tamanho

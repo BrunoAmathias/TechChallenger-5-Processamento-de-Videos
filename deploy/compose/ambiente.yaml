@@ -3,6 +3,12 @@ x-servico: &servico
   read_only: true
   security_opt: ["no-new-privileges:true"]
 
+x-armazenamento: &armazenamento
+  ARMAZENAMENTO_ENDERECO: armazenamento:8333
+  ARMAZENAMENTO_SEGURO: nao # o ambiente local não usa HTTPS
+  ARMAZENAMENTO_CHAVE: ${ARMAZENAMENTO_CHAVE:?defina no .env}
+  ARMAZENAMENTO_SEGREDO: ${ARMAZENAMENTO_SEGREDO:?defina no .env}
+
 services:
   gateway:
     image: traefik:v3.8.3
@@ -45,10 +51,7 @@ services:
       BANCO_URL: postgres://videos:${VIDEOS_BANCO_SENHA:?defina no .env}@postgres:5432/videos?sslmode=disable
       REDIS_ENDERECO: redis:6379
       RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:?defina no .env}:${RABBITMQ_SENHA:?defina no .env}@rabbitmq:5672/
-      ARMAZENAMENTO_ENDERECO: armazenamento:8333
-      ARMAZENAMENTO_SEGURO: nao # o ambiente local não usa HTTPS
-      ARMAZENAMENTO_CHAVE: ${ARMAZENAMENTO_CHAVE:?defina no .env}
-      ARMAZENAMENTO_SEGREDO: ${ARMAZENAMENTO_SEGREDO:?defina no .env}
+      <<: *armazenamento
       TAMANHO_MAXIMO_MB: ${TAMANHO_MAXIMO_MB:?defina no .env}
     depends_on:
       postgres: { condition: service_healthy }
@@ -61,7 +64,12 @@ services:
     build: { context: ../.., target: processador, args: { SERVICO: processador } }
     environment:
       RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:?defina no .env}:${RABBITMQ_SENHA:?defina no .env}@rabbitmq:5672/
-      ARMAZENAMENTO_URL: http://armazenamento:8333
+      <<: *armazenamento
+      VIDEOS_SIMULTANEOS: ${VIDEOS_SIMULTANEOS:?defina no .env}
+      TEMPO_MAXIMO_MINUTOS: ${TEMPO_MAXIMO_MINUTOS:?defina no .env}
+    deploy: { replicas: "${PROCESSADOR_COPIAS:?defina no .env}" }
+    read_only: false # os arquivos temporários ficam no container e somem com ele
+    stop_grace_period: 60s # tempo para terminar os vídeos em andamento
     depends_on:
       filas: { condition: service_completed_successfully }
       armazenamento: { condition: service_healthy }

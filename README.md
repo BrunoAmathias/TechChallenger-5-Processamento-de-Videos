@@ -9,12 +9,12 @@ O usuário envia vídeos, acompanha o status e baixa um `.zip` com as imagens ex
 | 1 | Arquitetura, ambiente local e CI | Pronta para validação |
 | 2 | Cadastro e login | Pronta para validação |
 | 3 | Envio de vídeos e lista de status | Pronta para validação |
-| 4 | Processamento em paralelo e download | A fazer |
+| 4 | Processamento em paralelo e download | Pronta para validação |
 | 5 | E-mail em caso de erro | A fazer |
 | 6 | Kubernetes, monitoramento e teste de pico | A fazer |
 | 7 | Deploy automático e documentação final | A fazer |
 
-Já é possível criar uma conta, enviar vários vídeos de uma vez e vê-los na lista. Até a Fase 4, que traz o processamento, eles permanecem como "Na fila".
+Já é possível criar uma conta, enviar vários vídeos de uma vez, acompanhar o processamento de cada um e baixar as imagens.
 
 ## Como executar
 
@@ -29,7 +29,9 @@ docker compose up -d --build --wait
 | http://localhost:8080 | Aplicação |
 | http://localhost:15672 | Painel do RabbitMQ (`fiapx` / `fiapx-local`) |
 
-Para conferir o ambiente inteiro (no Windows, use o Git Bash ou o WSL):
+O padrão são quatro vídeos processados ao mesmo tempo: duas cópias do processador, com dois vídeos cada. Para mudar, ajuste `PROCESSADOR_COPIAS` e `VIDEOS_SIMULTANEOS` em um `.env`.
+
+Para conferir o ambiente inteiro, incluindo a queda dos processadores no meio do trabalho (cerca de um minuto; no Windows, use o Git Bash ou o WSL):
 
 ```sh
 ./scripts/verificar-ambiente.sh
@@ -41,7 +43,7 @@ As senhas do [`.env.example`](.env.example) servem apenas para o ambiente local.
 
 ## Testes
 
-Com o Go instalado, na versão indicada em `go.mod`, e o Docker em execução:
+Com o Go, na versão indicada em `go.mod`, e o ffmpeg instalados, e o Docker em execução:
 
 ```sh
 ./scripts/testar.sh

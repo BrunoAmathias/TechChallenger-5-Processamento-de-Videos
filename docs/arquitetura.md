@@ -114,13 +114,16 @@ A garantia vale para todo vídeo confirmado ao usuário com o código 202: ele t
 | RabbitMQ fora do ar durante o envio | O evento fica no banco de vídeos e é publicado quando a fila voltar |
 | Redis fora do ar | O envio continua, e a lista é lida direto do banco |
 | Processador cai no meio do trabalho | O pedido não foi confirmado, então volta para a fila |
-| Falha que se repete | Após o limite de entregas, o pedido vai para `processador.falhas` e o vídeo recebe o status `erro` |
+| Armazenamento fora do ar durante o trabalho | O pedido volta para a fila sem gastar tentativa, com espera de até um minuto entre elas |
+| Falha que se repete | Após três novas tentativas, o pedido vai para `processador.falhas` e o vídeo recebe o status `erro` |
 | Arquivo inválido | O erro é definitivo: o vídeo vai direto para `erro`, sem novas tentativas |
+| Vídeo que não termina | Após 15 minutos de extração, o vídeo recebe o status `erro` |
+| Processador encerrado de propósito | Ele para de receber pedidos e tem 45 segundos para terminar os atuais. Os que sobrarem voltam para a fila |
 | O mesmo evento chega duas vezes | O consumidor identifica o vídeo e não repete o resultado nem o e-mail |
 
 ## Escala
 
-Os serviços não guardam estado local, então podem ter várias cópias. O processador escala separadamente das APIs, porque é ele que consome CPU.
+Os serviços não guardam estado local, então podem ter várias cópias. O processador escala separadamente das APIs, porque é ele que consome CPU. Cada cópia processa `VIDEOS_SIMULTANEOS` vídeos por vez, e as cópias dividem a mesma fila.
 
 ## Organização do código
 

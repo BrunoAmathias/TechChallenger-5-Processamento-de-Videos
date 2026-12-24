@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 )
 
 // Leitor acumula os erros de leitura para que o serviço informe, de uma só vez,
@@ -28,6 +29,20 @@ func (l *Leitor) Opcional(nome, padrao string) string {
 		return valor
 	}
 	return padrao
+}
+
+// Numero devolve o valor inteiro da variável ou o padrão informado. Registra um erro se
+// o valor não for um número maior que zero.
+func (l *Leitor) Numero(nome string, padrao int) int {
+	texto := os.Getenv(nome)
+	if texto == "" {
+		return padrao
+	}
+	valor, err := strconv.Atoi(texto)
+	if err != nil || valor <= 0 {
+		l.erros = append(l.erros, fmt.Errorf("%s precisa ser um número maior que zero", nome))
+	}
+	return valor
 }
 
 // Erro devolve todos os erros acumulados, ou nil.
