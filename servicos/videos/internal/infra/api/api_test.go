@@ -84,7 +84,7 @@ func novaAPI() (*http.ServeMux, *memoria) {
 	dados, log := &memoria{}, slog.New(slog.DiscardHandler)
 	mux := http.NewServeMux()
 	dados.videosDoServico = &aplicacao.Videos{
-		Arquivos: dados, Resultados: dados, Repositorio: dados, Cache: semCache{}, Log: log, TamanhoMaximo: 1 << 20, AoCriar: func() {},
+		Arquivos: dados, Resultados: dados, Repositorio: dados, Cache: semCache{}, Log: log, TamanhoMaximo: 1 << 20, AoCriar: func() {}, Contar: func(dominio.Status) {},
 	}
 	Nova(dados.videosDoServico, log).Registrar(mux)
 	return mux, dados

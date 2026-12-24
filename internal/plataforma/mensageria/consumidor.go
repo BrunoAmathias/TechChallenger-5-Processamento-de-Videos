@@ -2,6 +2,7 @@ package mensageria
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -9,6 +10,8 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
+
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/registro"
 )
 
 // ErrIndisponivel indica que o trabalho falhou porque uma dependência está fora do ar. A
@@ -104,6 +107,7 @@ func (c *Consumidor) consumir(ctx context.Context) (consumiu bool, err error) {
 }
 
 func (c *Consumidor) tratar(ctx, ctxTrabalho context.Context, entrega amqp.Delivery) {
+	ctxTrabalho = registro.ComVideo(ctxTrabalho, videoDe(entrega.Body))
 	err := c.Tratar(ctxTrabalho, entrega.RoutingKey, entrega.Body)
 	switch {
 	case err == nil:
@@ -113,7 +117,7 @@ func (c *Consumidor) tratar(ctx, ctxTrabalho context.Context, entrega amqp.Deliv
 		err = entrega.Nack(false, true)
 	default:
 		anteriores, _ := entrega.Headers["x-acquired-count"].(int64)
-		c.Log.Warn("mensagem volta para a fila", "fila", c.Fila, "entregas_anteriores", anteriores, "erro", err)
+		c.Log.WarnContext(ctxTrabalho, "mensagem volta para a fila", "fila", c.Fila, "entregas_anteriores", anteriores, "erro", err)
 		esperar(ctx, c.espera(int(anteriores)), ctxTrabalho.Done())
 		if errors.Is(err, ErrIndisponivel) {
 			err = entrega.Nack(false, true)
@@ -123,8 +127,17 @@ func (c *Consumidor) tratar(ctx, ctxTrabalho context.Context, entrega amqp.Deliv
 		}
 	}
 	if err != nil {
-		c.Log.Warn("resposta não enviada, a mensagem será entregue de novo", "fila", c.Fila, "erro", err)
+		c.Log.WarnContext(ctxTrabalho, "resposta não enviada, a mensagem será entregue de novo", "fila", c.Fila, "erro", err)
 	}
+}
+
+// videoDe lê o identificador que todo evento leva, ou devolve vazio se não houver.
+func videoDe(corpo []byte) string {
+	var evento struct {
+		VideoID string `json:"video_id"`
+	}
+	_ = json.Unmarshal(corpo, &evento) // quem trata a mensagem é que confere o conteúdo
+	return evento.VideoID
 }
 
 // espera dobra a cada falha, até o máximo.

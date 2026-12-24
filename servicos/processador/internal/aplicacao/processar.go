@@ -49,12 +49,14 @@ type Processador struct {
 	Pasta string
 	// TempoMaximo limita a extração das imagens de cada vídeo.
 	TempoMaximo time.Duration
+	// Medir recebe o tempo gasto em cada vídeo concluído.
+	Medir func(time.Duration)
 }
 
 // Processar atende um pedido. Quando devolve sem erro, o resultado ou a falha definitiva
 // já foi informado. Com erro, o pedido deve ser repetido, e repetir é seguro.
 func (p *Processador) Processar(ctx context.Context, pedido dominio.Pedido) error {
-	log, inicio := p.Log.With("video_id", pedido.VideoID), time.Now()
+	inicio := time.Now()
 	pronto, err := p.concluirSePronto(ctx, pedido)
 	if pronto || err != nil {
 		return err
@@ -62,17 +64,19 @@ func (p *Processador) Processar(ctx context.Context, pedido dominio.Pedido) erro
 	if err := p.Eventos.Processando(ctx, pedido); err != nil {
 		return err
 	}
-	log.Info("processamento iniciado")
+	p.Log.InfoContext(ctx, "processamento iniciado")
 
 	resultado, err := p.gerar(ctx, pedido)
 	if explicacao, definitivo := dominio.ExplicarDefinitiva(err); definitivo {
-		log.Warn("vídeo com falha definitiva", "erro", err)
+		p.Log.WarnContext(ctx, "vídeo com falha definitiva", "erro", err)
 		return p.Eventos.Falhou(ctx, pedido, explicacao)
 	}
 	if err != nil {
 		return err
 	}
-	log.Info("processamento concluído", "imagens", resultado.Imagens, "tamanho", resultado.Tamanho, "duracao", time.Since(inicio).String())
+	duracao := time.Since(inicio)
+	p.Medir(duracao)
+	p.Log.InfoContext(ctx, "processamento concluído", "imagens", resultado.Imagens, "tamanho", resultado.Tamanho, "duracao", duracao.String())
 	return p.Eventos.Concluido(ctx, pedido, resultado)
 }
 
@@ -83,7 +87,7 @@ func (p *Processador) Desistir(ctx context.Context, pedido dominio.Pedido) error
 	if pronto || err != nil {
 		return err
 	}
-	p.Log.Error("tentativas esgotadas", "video_id", pedido.VideoID)
+	p.Log.ErrorContext(ctx, "tentativas esgotadas")
 	return p.Eventos.Falhou(ctx, pedido, dominio.TentativasEsgotadas)
 }
 
@@ -105,7 +109,7 @@ func (p *Processador) gerar(ctx context.Context, pedido dominio.Pedido) (dominio
 	}
 	defer func() {
 		if err := os.RemoveAll(pasta); err != nil {
-			p.Log.Error("arquivos temporários não apagados", "pasta", pasta, "erro", err)
+			p.Log.ErrorContext(ctx, "arquivos temporários não apagados", "pasta", pasta, "erro", err)
 		}
 	}()
 

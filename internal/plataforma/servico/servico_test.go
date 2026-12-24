@@ -14,6 +14,7 @@ import (
 
 func TestExecutarRecusaConfiguracaoIncompleta(t *testing.T) {
 	t.Setenv("BANCO_URL", "")
+	t.Setenv("ENDERECO_METRICAS", "127.0.0.1:0")
 	err := Executar(t.Context(), slog.New(slog.DiscardHandler), func(_ context.Context, _ *slog.Logger, cfg *config.Leitor) (Partes, error) {
 		cfg.Obrigatoria("BANCO_URL")
 		return Partes{}, cfg.Erro()
@@ -24,6 +25,7 @@ func TestExecutarRecusaConfiguracaoIncompleta(t *testing.T) {
 }
 
 func TestExecutarEncerraSemErroQuandoCancelado(t *testing.T) {
+	t.Setenv("ENDERECO_METRICAS", "127.0.0.1:0")
 	t.Setenv("ENDERECO_HTTP", "127.0.0.1:0")
 	ctx, cancelar := context.WithCancel(t.Context())
 	err := Executar(ctx, slog.New(slog.DiscardHandler), func(context.Context, *slog.Logger, *config.Leitor) (Partes, error) {
@@ -43,6 +45,7 @@ func TestExecutarAtendeAsRotasELiberaOsRecursos(t *testing.T) {
 	}
 	endereco := ouvinte.Addr().String()
 	_ = ouvinte.Close()
+	t.Setenv("ENDERECO_METRICAS", "127.0.0.1:0")
 	t.Setenv("ENDERECO_HTTP", endereco)
 
 	ctx, cancelar := context.WithCancel(t.Context())

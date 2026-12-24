@@ -33,7 +33,7 @@ func AoReceber(log *slog.Logger, atualizar func(context.Context, dominio.Andamen
 		andamento, err := ler(tipo, corpo)
 		if err != nil {
 			// Repetir não mudaria o conteúdo.
-			log.Error("evento inválido descartado", "tipo", tipo, "corpo", string(corpo), "erro", err)
+			log.ErrorContext(ctx, "evento inválido descartado", "tipo", tipo, "corpo", string(corpo), "erro", err)
 			return nil
 		}
 		if err := atualizar(ctx, andamento); err != nil {

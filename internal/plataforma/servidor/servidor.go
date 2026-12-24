@@ -11,11 +11,9 @@ import (
 	"time"
 )
 
-const tempoDeEncerramento = 10 * time.Second
-
 // Executar atende em ouvinte até o contexto ser cancelado. Depois disso, espera as
-// requisições em andamento terminarem antes de devolver o controle.
-func Executar(ctx context.Context, log *slog.Logger, ouvinte net.Listener, rotas http.Handler) error {
+// requisições em andamento terminarem, até o prazo, antes de devolver o controle.
+func Executar(ctx context.Context, log *slog.Logger, ouvinte net.Listener, rotas http.Handler, prazo time.Duration) error {
 	servidor := &http.Server{Handler: rotas, ReadHeaderTimeout: 5 * time.Second}
 
 	falha := make(chan error, 1)
@@ -30,7 +28,7 @@ func Executar(ctx context.Context, log *slog.Logger, ouvinte net.Listener, rotas
 
 	log.Info("encerrando o serviço")
 	// O contexto original já foi cancelado; o encerramento precisa de um prazo próprio.
-	ctxFinal, cancelar := context.WithTimeout(context.WithoutCancel(ctx), tempoDeEncerramento)
+	ctxFinal, cancelar := context.WithTimeout(context.WithoutCancel(ctx), prazo)
 	defer cancelar()
 	if err := servidor.Shutdown(ctxFinal); err != nil {
 		return fmt.Errorf("encerrar servidor HTTP: %w", err)

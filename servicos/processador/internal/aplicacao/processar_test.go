@@ -79,6 +79,7 @@ func duasImagens(_ context.Context, video, pasta string) ([]string, error) {
 type eventosFalsos struct {
 	publicados     []string
 	falhaConcluido error
+	medidos        int
 }
 
 func (e *eventosFalsos) Processando(context.Context, dominio.Pedido) error {
@@ -106,6 +107,7 @@ func novo(t *testing.T, extrair extratorFalso) (*Processador, *arquivosFalsos, *
 	p := &Processador{
 		Arquivos: arquivos, Extrator: extrair, Eventos: eventos,
 		Log: slog.New(slog.DiscardHandler), Pasta: t.TempDir(), TempoMaximo: time.Minute,
+		Medir: func(time.Duration) { eventos.medidos++ },
 	}
 	t.Cleanup(func() {
 		if sobras, err := os.ReadDir(p.Pasta); err != nil || len(sobras) != 0 {
@@ -154,6 +156,9 @@ func TestPedidoRepetidoNaoProcessaDeNovo(t *testing.T) {
 		t.Errorf("esperava uma extração, houve %d", extracoes)
 	}
 	conferirEventos(t, eventos, "processando", "concluido:2", "concluido:2")
+	if eventos.medidos != 1 {
+		t.Errorf("esperava uma medida, houve %d", eventos.medidos)
+	}
 }
 
 func TestFalhaDefinitivaEInformadaSemRepetir(t *testing.T) {

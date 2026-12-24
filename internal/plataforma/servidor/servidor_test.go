@@ -24,7 +24,7 @@ func TestExecutarConcluiRequisicaoEmAndamentoAoEncerrar(t *testing.T) {
 
 	ctx, cancelar := context.WithCancel(t.Context())
 	fim := make(chan error, 1)
-	go func() { fim <- Executar(ctx, slog.New(slog.DiscardHandler), ouvinte, rotas) }()
+	go func() { fim <- Executar(ctx, slog.New(slog.DiscardHandler), ouvinte, rotas, 10*time.Second) }()
 
 	corpo := make(chan string, 1)
 	go func() {
@@ -61,7 +61,7 @@ func TestExecutarInformaFalhaDoServidor(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = ouvinte.Close()
-	if err := Executar(t.Context(), slog.New(slog.DiscardHandler), ouvinte, http.NotFoundHandler()); err == nil {
+	if err := Executar(t.Context(), slog.New(slog.DiscardHandler), ouvinte, http.NotFoundHandler(), time.Second); err == nil {
 		t.Error("esperava erro com o ouvinte fechado")
 	}
 }

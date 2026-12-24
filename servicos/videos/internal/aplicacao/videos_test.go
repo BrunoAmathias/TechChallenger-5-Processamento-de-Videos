@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -111,6 +112,7 @@ type cenario struct {
 	repositorio *repositorioEmMemoria
 	cache       *cacheEmMemoria
 	avisos      int
+	contados    []dominio.Status
 }
 
 func novoCenario() *cenario {
@@ -118,6 +120,7 @@ func novoCenario() *cenario {
 	c.Videos = &Videos{
 		Arquivos: c.arquivos, Resultados: resultadosEmMemoria{"a.zip": "imagens"}, Repositorio: c.repositorio, Cache: c.cache,
 		Log: slog.New(slog.DiscardHandler), TamanhoMaximo: 100, AoCriar: func() { c.avisos++ },
+		Contar: func(status dominio.Status) { c.contados = append(c.contados, status) },
 	}
 	return c
 }
@@ -212,6 +215,9 @@ func TestAtualizarLiberaODownloadSoParaODono(t *testing.T) {
 		if err := c.Atualizar(t.Context(), concluido); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if !slices.Equal(c.contados, []dominio.Status{dominio.NaFila, dominio.Concluido}) {
+		t.Errorf("cada mudança deveria ser contada uma vez: %v", c.contados)
 	}
 	if videos, err := c.Listar(t.Context(), dono.ID, 10); err != nil || videos[0].Status != dominio.Concluido {
 		t.Errorf("a lista deveria mostrar a mudança: %+v (%v)", videos, err)
