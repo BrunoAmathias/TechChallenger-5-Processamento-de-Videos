@@ -1,0 +1,81 @@
+name: Entrega
+
+# A cada mudança, instala o sistema em um cluster novo e o usa como um usuário faria. Na
+# main, publica as imagens que passaram.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # também falha se um comando no meio de um | falhar
+
+concurrency:
+  group: entrega-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  implantar:
+    name: Deploy no Kubernetes
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Criar o cluster
+        run: kind create cluster --name fiapx --wait 120s
+      - name: Instalar o sistema
+        run: |
+          ./scripts/kubernetes.sh | grep -v senha
+          no=$(docker inspect -f '{{.NetworkSettings.Networks.kind.IPAddress}}' fiapx-control-plane)
+          porta=$(kubectl -n fiapx get service gateway -o jsonpath='{.spec.ports[0].nodePort}')
+          echo "ENDERECO=http://$no:$porta" >> "$GITHUB_ENV"
+      - name: Testar de ponta a ponta
+        run: ./scripts/teste-de-ponta-a-ponta.sh
+      - name: Conferir as regras de rede
+        run: |
+          if kubectl -n fiapx exec deploy/processador -- wget -q -T 5 -O /dev/null http://videos:8080/saude/vivo; then
+            echo "O processador não deveria alcançar o serviço de vídeos."
+            exit 1
+          fi
+      - name: Testar um pico, com a queda de um processador
+        run: ./scripts/teste-de-pico.sh 40 20
+      - name: Situação do cluster em caso de falha
+        if: failure()
+        run: |
+          kubectl -n fiapx get pods,hpa
+          kubectl -n fiapx get events --field-selector type=Warning | tail -20
+          kubectl -n fiapx logs -l app.kubernetes.io/part-of=fiapx --prefix --tail 30 --max-log-requests 40
+      - name: Guardar as imagens aprovadas
+        if: github.ref == 'refs/heads/main'
+        run: docker save fiapx-{web,acesso,videos,processador,notificador}:local | gzip > /tmp/imagens.tar.gz
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main'
+        with: { name: imagens, path: /tmp/imagens.tar.gz, retention-days: 1 }
+
+  publicar:
+    name: Publicar as imagens
+    needs: implantar
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: imagens }
+      - name: Enviar ao GitHub Container Registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker load --input imagens.tar.gz
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for servico in web acesso videos processador notificador; do
+            imagem="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/fiapx-$servico"
+            for versao in "$GITHUB_SHA" latest; do
+              docker tag "fiapx-$servico:local" "$imagem:$versao"
+              docker push --quiet "$imagem:$versao"
+            done
+          done

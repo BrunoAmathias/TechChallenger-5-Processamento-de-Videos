@@ -10,3 +10,4 @@
 | [006](006-autenticacao.md) | Token JWT conferido no gateway |
 | [007](007-aviso-por-email.md) | Aviso de erro por e-mail, com caixa de teste local |
 | [008](008-escala-e-monitoramento.md) | Escalonamento por CPU, Prometheus e Grafana |
+| [009](009-entrega-continua.md) | Deploy em um cluster criado a cada mudança |
