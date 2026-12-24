@@ -26,13 +26,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Criar o cluster
-        run: kind create cluster --name fiapx --wait 120s
+        run: |
+          kind create cluster --name fiapx --wait 120s --config - <<'EOF'
+          kind: Cluster
+          apiVersion: kind.x-k8s.io/v1alpha4
+          nodes:
+            - role: control-plane
+              extraPortMappings:
+                - { containerPort: 30080, hostPort: 8080, listenAddress: 127.0.0.1 }
+          EOF
       - name: Instalar o sistema
         run: |
           ./scripts/kubernetes.sh | grep -v senha
-          no=$(docker inspect -f '{{.NetworkSettings.Networks.kind.IPAddress}}' fiapx-control-plane)
-          porta=$(kubectl -n fiapx get service gateway -o jsonpath='{.spec.ports[0].nodePort}')
-          echo "ENDERECO=http://$no:$porta" >> "$GITHUB_ENV"
+          # O kind não tem balanceador: a porta 8080 da máquina leva a esta porta do cluster.
+          kubectl -n fiapx patch service gateway --type json \
+            --patch '[{"op": "replace", "path": "/spec/ports/0/nodePort", "value": 30080}]'
       - name: Testar de ponta a ponta
         run: ./scripts/teste-de-ponta-a-ponta.sh
       - name: Conferir as regras de rede
