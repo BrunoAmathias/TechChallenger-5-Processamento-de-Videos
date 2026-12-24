@@ -31,7 +31,7 @@ export function abrirVideos(avisarSessaoPerdida) {
   sessao++;
   aoPerderSessao = avisarSessaoPerdida;
   limite = POR_PAGINA;
-  atualizar();
+  atualizar().catch(console.error);
 }
 
 export function fecharVideos() {
@@ -108,7 +108,7 @@ function iniciarEnvios() {
     enviar(espera.shift()).finally(() => {
       enviosAtivos--;
       iniciarEnvios();
-    });
+    }).catch(console.error);
   }
 }
 
@@ -125,7 +125,7 @@ async function enviar({ arquivo, envio }) {
     }
     envio.falhar(erro.message);
   }
-  if (atual === sessao) atualizar();
+  if (atual === sessao) atualizar().catch(console.error);
 }
 
 function criarEnvio(arquivo) {
@@ -184,7 +184,7 @@ $("#arquivos").addEventListener("change", (evento) => {
 });
 $("#mostrar-mais").addEventListener("click", () => {
   limite = Math.min(limite + POR_PAGINA, LIMITE_MAXIMO);
-  atualizar();
+  atualizar().catch(console.error);
 });
 
 const area = $("#area-envio");
