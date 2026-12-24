@@ -10,11 +10,11 @@ O usuário envia vídeos, acompanha o status e baixa um `.zip` com as imagens ex
 | 2 | Cadastro e login | Pronta para validação |
 | 3 | Envio de vídeos e lista de status | Pronta para validação |
 | 4 | Processamento em paralelo e download | Pronta para validação |
-| 5 | E-mail em caso de erro | A fazer |
+| 5 | E-mail em caso de erro | Pronta para validação |
 | 6 | Kubernetes, monitoramento e teste de pico | A fazer |
 | 7 | Deploy automático e documentação final | A fazer |
 
-Já é possível criar uma conta, enviar vários vídeos de uma vez, acompanhar o processamento de cada um e baixar as imagens.
+Já é possível criar uma conta, enviar vários vídeos de uma vez, acompanhar o processamento de cada um e baixar as imagens. Se um vídeo falhar, o usuário recebe um e-mail com o motivo.
 
 ## Como executar
 
@@ -27,6 +27,7 @@ docker compose up -d --build --wait
 | Endereço | O que é |
 |---|---|
 | http://localhost:8080 | Aplicação |
+| http://localhost:8025 | Caixa de e-mail de teste, que recebe os avisos de erro |
 | http://localhost:15672 | Painel do RabbitMQ (`fiapx` / `fiapx-local`) |
 
 O padrão são quatro vídeos processados ao mesmo tempo: duas cópias do processador, com dois vídeos cada. Para mudar, ajuste `PROCESSADOR_COPIAS` e `VIDEOS_SIMULTANEOS` em um `.env`.
@@ -36,6 +37,8 @@ Para conferir o ambiente inteiro, incluindo a queda dos processadores no meio do
 ```sh
 ./scripts/verificar-ambiente.sh
 ```
+
+Nenhum e-mail sai para a internet. Para enviar de verdade, defina os valores `SMTP_*` e `EMAIL_REMETENTE` em um `.env`, como explica o [`.env.example`](.env.example).
 
 Para parar, use `docker compose down`. Acrescente `-v` só se quiser apagar também os dados.
 
@@ -49,7 +52,7 @@ Com o Go, na versão indicada em `go.mod`, e o ffmpeg instalados, e o Docker em 
 ./scripts/testar.sh
 ```
 
-O script inicia PostgreSQL, Redis, RabbitMQ e armazenamento descartáveis para os testes de integração. Com `go test ./...`, eles são pulados.
+O script inicia PostgreSQL, Redis, RabbitMQ, armazenamento e caixa de e-mail descartáveis para os testes de integração. Com `go test ./...`, eles são pulados.
 
 O [CI](.github/workflows/ci.yml) roda a cada pull request: análise do código, vulnerabilidades conhecidas, testes com cobertura mínima de 80% e o ambiente completo no Docker Compose.
 
@@ -72,4 +75,4 @@ docs/                  arquitetura e decisões
 - [Arquitetura](docs/arquitetura.md)
 - [Decisões de arquitetura](docs/adr/)
 - [API](docs/api.md)
-- Scripts de criação de recursos: [bancos](deploy/postgres/01-criar-bancos.sh), [tabelas do acesso](servicos/acesso/migracoes/), [tabelas de vídeos](servicos/videos/migracoes/) e [filas](deploy/rabbitmq/definitions.json)
+- Scripts de criação de recursos: [bancos](deploy/postgres/01-criar-bancos.sh), [tabelas do acesso](servicos/acesso/migracoes/), [tabelas de vídeos](servicos/videos/migracoes/), [tabelas do notificador](servicos/notificador/migracoes/) e [filas](deploy/rabbitmq/definitions.json)

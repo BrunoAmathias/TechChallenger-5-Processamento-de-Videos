@@ -64,7 +64,7 @@ func TestPublicador(t *testing.T) {
 	err := errors.Join(
 		publicador.Processando(t.Context(), pedido),
 		publicador.Concluido(t.Context(), pedido, resultado),
-		publicador.Falhou(t.Context(), pedido, "corrompido"),
+		publicador.Falhou(t.Context(), pedido, dominio.Explicacao{Motivo: "corrompido", Orientacao: "envie de novo"}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +72,7 @@ func TestPublicador(t *testing.T) {
 	if e := publicados["video.concluido"]; e["video_id"] != "v1" || e["chave_resultado"] != "u1/v1.zip" || e["imagens"] != 3.0 {
 		t.Errorf("concluído incompleto: %v", e)
 	}
-	if e := publicados["video.falhou"]; e["usuario_email"] != "ana@x.com" || e["nome_arquivo"] != "a.mp4" || e["motivo"] != "corrompido" {
+	if e := publicados["video.falhou"]; e["usuario_email"] != "ana@x.com" || e["nome_arquivo"] != "a.mp4" || e["motivo"] != "corrompido" || e["orientacao"] != "envie de novo" {
 		t.Errorf("falha incompleta: %v", e)
 	}
 

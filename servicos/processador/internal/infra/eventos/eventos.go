@@ -39,6 +39,7 @@ type videoFalhou struct {
 	UsuarioEmail string `json:"usuario_email"`
 	NomeArquivo  string `json:"nome_arquivo"`
 	Motivo       string `json:"motivo"`
+	Orientacao   string `json:"orientacao"`
 }
 
 // Publicador implementa aplicacao.Eventos.
@@ -56,9 +57,9 @@ func (p Publicador) Concluido(ctx context.Context, pedido dominio.Pedido, result
 	return p.publicar(ctx, "video.concluido", videoConcluido{pedido.VideoID, resultado.Chave, resultado.Tamanho, resultado.Imagens})
 }
 
-// Falhou informa uma falha definitiva, com o motivo em linguagem simples.
-func (p Publicador) Falhou(ctx context.Context, pedido dominio.Pedido, motivo string) error {
-	return p.publicar(ctx, "video.falhou", videoFalhou{pedido.VideoID, pedido.UsuarioID, pedido.UsuarioEmail, pedido.NomeArquivo, motivo})
+// Falhou informa uma falha definitiva, com a explicação para o usuário.
+func (p Publicador) Falhou(ctx context.Context, pedido dominio.Pedido, explicacao dominio.Explicacao) error {
+	return p.publicar(ctx, "video.falhou", videoFalhou{pedido.VideoID, pedido.UsuarioID, pedido.UsuarioEmail, pedido.NomeArquivo, explicacao.Motivo, explicacao.Orientacao})
 }
 
 func (p Publicador) publicar(ctx context.Context, tipo string, evento any) error {
