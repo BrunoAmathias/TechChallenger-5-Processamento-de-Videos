@@ -121,6 +121,7 @@ button[type="submit"] { width: 100%; margin-top: 24px; }
 .lista li:first-child { border-radius: 12px 12px 0 0; }
 .lista li:last-child { border-radius: 0 0 12px 12px; }
 .lista li:only-child { border-radius: 12px; }
+.lista a { color: inherit; font-weight: 600; }
 .item-texto { flex: 1 1 240px; min-width: 0; }
 .item-nome { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .item-detalhe { color: var(--suave); font-size: 14px; }

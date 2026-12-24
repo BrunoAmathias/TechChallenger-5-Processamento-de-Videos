@@ -6,24 +6,27 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"sync"
 	"time"
 
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/armazenamento"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/banco"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/config"
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/mensageria"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/saude"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/servico"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/aplicacao"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/infra/api"
-	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/infra/armazenamento"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/infra/cache"
-	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/infra/mensageria"
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/infra/eventos"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/infra/postgres"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/migracoes"
 )
 
-const intervaloDePublicacao = 2 * time.Second
+const (
+	intervaloDePublicacao = 2 * time.Second
+	prazoParaTerminar     = 5 * time.Second
+)
 
 func main() {
 	servico.Principal("videos", montar)
@@ -33,24 +36,15 @@ func montar(ctx context.Context, log *slog.Logger, cfg *config.Leitor) (servico.
 	bancoURL := cfg.Obrigatoria("BANCO_URL")
 	redisEndereco := cfg.Obrigatoria("REDIS_ENDERECO")
 	rabbitURL := cfg.Obrigatoria("RABBITMQ_URL")
-	arquivosCfg := armazenamento.Config{
-		Endereco: cfg.Obrigatoria("ARMAZENAMENTO_ENDERECO"),
-		Seguro:   cfg.Opcional("ARMAZENAMENTO_SEGURO", "sim") != "nao",
-		Regiao:   cfg.Opcional("ARMAZENAMENTO_REGIAO", "us-east-1"),
-		Chave:    cfg.Obrigatoria("ARMAZENAMENTO_CHAVE"),
-		Segredo:  cfg.Obrigatoria("ARMAZENAMENTO_SEGREDO"),
-		Balde:    cfg.Opcional("ARMAZENAMENTO_BALDE_VIDEOS", "videos"),
-	}
-	maximoMB, erroMaximo := strconv.ParseInt(cfg.Opcional("TAMANHO_MAXIMO_MB", "500"), 10, 32)
-	if erroMaximo != nil || maximoMB <= 0 {
-		erroMaximo = errors.New("TAMANHO_MAXIMO_MB precisa ser um número maior que zero")
-	}
-	if err := errors.Join(cfg.Erro(), erroMaximo); err != nil {
+	armazenamentoCfg := armazenamento.LerConfig(cfg)
+	maximoMB := cfg.Numero("TAMANHO_MAXIMO_MB", 500)
+	if err := cfg.Erro(); err != nil {
 		return servico.Partes{}, err
 	}
 
-	arquivos, err := armazenamento.Novo(arquivosCfg)
-	if err != nil {
+	arquivos, erroArquivos := armazenamento.Abrir(armazenamentoCfg, "videos")
+	resultados, erroResultados := armazenamento.Abrir(armazenamentoCfg, "resultados")
+	if err := errors.Join(erroArquivos, erroResultados); err != nil {
 		return servico.Partes{}, err
 	}
 	conexoes, err := banco.Abrir(ctx, bancoURL, migracoes.Arquivos)
@@ -58,20 +52,27 @@ func montar(ctx context.Context, log *slog.Logger, cfg *config.Leitor) (servico.
 		return servico.Partes{}, fmt.Errorf("abrir o banco: %w", err)
 	}
 	listas := cache.Novo(redisEndereco)
-	publicador := mensageria.NovoPublicador(rabbitURL, postgres.Eventos{Conexoes: conexoes}, intervaloDePublicacao, log)
-
-	ctxPublicador, pararPublicador := context.WithCancel(ctx)
-	var emAndamento sync.WaitGroup
-	emAndamento.Go(func() { publicador.Executar(ctxPublicador) })
+	publicador := mensageria.NovoPublicador(rabbitURL)
+	despachante := eventos.NovoDespachante(postgres.Eventos{Conexoes: conexoes}, publicador.Publicar, intervaloDePublicacao, log)
 
 	videos := &aplicacao.Videos{
 		Arquivos:      arquivos,
+		Resultados:    resultados,
 		Repositorio:   postgres.Videos{Conexoes: conexoes},
 		Cache:         listas,
 		Log:           log,
-		TamanhoMaximo: maximoMB << 20,
-		AoCriar:       publicador.Avisar,
+		TamanhoMaximo: int64(maximoMB) << 20,
+		AoCriar:       despachante.Avisar,
 	}
+	andamento := &mensageria.Consumidor{
+		URL: rabbitURL, Fila: "videos.resultados", Simultaneos: 10, PrazoParaTerminar: prazoParaTerminar, Log: log,
+		Tratar: eventos.AoReceber(log, videos.Atualizar),
+	}
+
+	ctxEventos, pararEventos := context.WithCancel(ctx)
+	var emAndamento sync.WaitGroup
+	emAndamento.Go(func() { despachante.Executar(ctxEventos) })
+	emAndamento.Go(func() { andamento.Executar(ctxEventos) })
 	return servico.Partes{
 		Rotas: api.Nova(videos, log).Registrar,
 		// Sem Redis ou RabbitMQ, o serviço continua recebendo vídeos. Por isso eles não
@@ -81,8 +82,9 @@ func montar(ctx context.Context, log *slog.Logger, cfg *config.Leitor) (servico.
 			"armazenamento": arquivos.Verificar,
 		},
 		Encerrar: func() {
-			pararPublicador()
+			pararEventos()
 			emAndamento.Wait()
+			publicador.Fechar()
 			_ = listas.Fechar()
 			conexoes.Close()
 		},

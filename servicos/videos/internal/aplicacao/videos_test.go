@@ -53,6 +53,38 @@ func (r *repositorioEmMemoria) Listar(context.Context, uuid.UUID, int) ([]domini
 	return r.videos, r.falha
 }
 
+func (r *repositorioEmMemoria) Buscar(_ context.Context, usuarioID, videoID uuid.UUID) (dominio.Video, error) {
+	for _, video := range r.videos {
+		if video.ID == videoID && video.Dono.ID == usuarioID {
+			return video, nil
+		}
+	}
+	return dominio.Video{}, dominio.ErrVideoNaoEncontrado
+}
+
+func (r *repositorioEmMemoria) Atualizar(_ context.Context, a dominio.Andamento) (uuid.UUID, bool, error) {
+	for i := range r.videos {
+		if video := &r.videos[i]; video.ID == a.VideoID && video.Status != a.Status {
+			video.Status, video.ChaveResultado, video.Imagens = a.Status, a.ChaveResultado, a.Imagens
+			return video.Dono.ID, true, r.falha
+		}
+	}
+	return uuid.UUID{}, false, r.falha
+}
+
+type resultadosEmMemoria map[string]string
+
+func (r resultadosEmMemoria) Ler(_ context.Context, chave string) (io.ReadSeekCloser, error) {
+	conteudo, existe := r[chave]
+	if !existe {
+		return nil, errFalha
+	}
+	return struct {
+		io.ReadSeeker
+		io.Closer
+	}{strings.NewReader(conteudo), io.NopCloser(nil)}, nil
+}
+
 type cacheEmMemoria struct {
 	videos []dominio.Video
 	existe bool
@@ -84,7 +116,7 @@ type cenario struct {
 func novoCenario() *cenario {
 	c := &cenario{arquivos: arquivosEmMemoria{}, repositorio: &repositorioEmMemoria{}, cache: &cacheEmMemoria{}}
 	c.Videos = &Videos{
-		Arquivos: c.arquivos, Repositorio: c.repositorio, Cache: c.cache,
+		Arquivos: c.arquivos, Resultados: resultadosEmMemoria{"a.zip": "imagens"}, Repositorio: c.repositorio, Cache: c.cache,
 		Log: slog.New(slog.DiscardHandler), TamanhoMaximo: 100, AoCriar: func() { c.avisos++ },
 	}
 	return c
@@ -158,5 +190,46 @@ func TestFalhaDoCacheNaoImpedeEnvioNemListagem(t *testing.T) {
 	}
 	if videos, err := c.Listar(t.Context(), uuid.UUID{}, 10); err != nil || len(videos) != 1 {
 		t.Errorf("listagem: %v (%v)", videos, err)
+	}
+}
+
+func TestAtualizarLiberaODownloadSoParaODono(t *testing.T) {
+	c := novoCenario()
+	dono := dominio.Dono{ID: uuid.New()}
+	video, err := c.Enviar(t.Context(), dono, "a.mp4", strings.NewReader(inicioMP4))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := c.Baixar(t.Context(), dono.ID, video.ID); !errors.Is(err, dominio.ErrSemResultado) {
+		t.Errorf("antes de concluir: esperava sem resultado, recebeu %v", err)
+	}
+	if _, err := c.Listar(t.Context(), dono.ID, 10); err != nil { // enche o cache
+		t.Fatal(err)
+	}
+
+	concluido := dominio.Andamento{VideoID: video.ID, Status: dominio.Concluido, ChaveResultado: "a.zip", Imagens: 2}
+	for range 2 { // o evento pode chegar repetido
+		if err := c.Atualizar(t.Context(), concluido); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if videos, err := c.Listar(t.Context(), dono.ID, 10); err != nil || videos[0].Status != dominio.Concluido {
+		t.Errorf("a lista deveria mostrar a mudança: %+v (%v)", videos, err)
+	}
+
+	if _, _, err := c.Baixar(t.Context(), uuid.New(), video.ID); !errors.Is(err, dominio.ErrVideoNaoEncontrado) {
+		t.Errorf("outro usuário: esperava não encontrado, recebeu %v", err)
+	}
+	_, conteudo, err := c.Baixar(t.Context(), dono.ID, video.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lido, err := io.ReadAll(conteudo); err != nil || string(lido) != "imagens" {
+		t.Errorf("conteúdo inesperado: %q (%v)", lido, err)
+	}
+
+	c.repositorio.falha = errFalha
+	if err := c.Atualizar(t.Context(), concluido); !errors.Is(err, errFalha) {
+		t.Errorf("esperava a falha do banco, recebeu %v", err)
 	}
 }

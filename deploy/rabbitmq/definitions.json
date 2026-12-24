@@ -19,6 +19,13 @@
     { "name": "videos.resultados", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum" } },
     { "name": "notificador.falhas", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum" } }
   ],
+  "policies": [
+    {
+      "name": "sem-limite-de-entregas", "vhost": "/", "apply-to": "quorum_queues", "priority": 0,
+      "pattern": "^(processador\\.falhas|videos\\.resultados|notificador\\.falhas)$",
+      "definition": { "delivery-limit": -1 }
+    }
+  ],
   "bindings": [
     { "source": "fiapx.videos", "vhost": "/", "destination": "processador.pedidos", "destination_type": "queue", "routing_key": "video.enviado", "arguments": {} },
     { "source": "fiapx.videos", "vhost": "/", "destination": "videos.resultados", "destination_type": "queue", "routing_key": "video.processando", "arguments": {} },

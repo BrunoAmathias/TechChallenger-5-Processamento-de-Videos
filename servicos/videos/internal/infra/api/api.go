@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"mime"
 	"mime/multipart"
 	"net/http"
 	"strconv"
@@ -44,6 +45,7 @@ func Nova(videos *aplicacao.Videos, log *slog.Logger) *API {
 func (a *API) Registrar(mux *http.ServeMux) {
 	mux.HandleFunc("POST /{$}", a.enviar)
 	mux.HandleFunc("GET /{$}", a.listar)
+	mux.HandleFunc("GET /{id}/zip", a.baixar)
 }
 
 type videoResposta struct {
@@ -52,12 +54,13 @@ type videoResposta struct {
 	Tamanho      int64          `json:"tamanho"`
 	Status       dominio.Status `json:"status"`
 	MotivoErro   string         `json:"motivo_erro,omitempty"`
+	Imagens      int            `json:"imagens,omitempty"`
 	CriadoEm     time.Time      `json:"criado_em"`
 	AtualizadoEm time.Time      `json:"atualizado_em"`
 }
 
 func paraResposta(v dominio.Video) videoResposta {
-	return videoResposta{v.ID.String(), v.NomeArquivo, v.Tamanho, v.Status, v.MotivoErro, v.CriadoEm, v.AtualizadoEm}
+	return videoResposta{v.ID.String(), v.NomeArquivo, v.Tamanho, v.Status, v.MotivoErro, v.Imagens, v.CriadoEm, v.AtualizadoEm}
 }
 
 func (a *API) enviar(w http.ResponseWriter, r *http.Request) {
@@ -135,6 +138,29 @@ func (a *API) listar(w http.ResponseWriter, r *http.Request) {
 	api.Responder(w, http.StatusOK, resposta)
 }
 
+func (a *API) baixar(w http.ResponseWriter, r *http.Request) {
+	dono, ok := identificar(w, r)
+	if !ok {
+		return
+	}
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		a.falhar(w, dominio.ErrVideoNaoEncontrado)
+		return
+	}
+	video, conteudo, err := a.videos.Baixar(r.Context(), dono.ID, id)
+	if err != nil {
+		a.falhar(w, err)
+		return
+	}
+	defer conteudo.Close() //nolint:errcheck // aberto só para leitura
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": video.NomeResultado()}))
+	w.Header().Set("Cache-Control", "private, no-store")
+	// ServeContent atende também a retomada de um download interrompido.
+	http.ServeContent(w, r, "", video.AtualizadoEm, conteudo)
+}
+
 func (a *API) falhar(w http.ResponseWriter, err error) {
 	var corpoGrande *http.MaxBytesError
 	switch {
@@ -153,6 +179,14 @@ func (a *API) falhar(w http.ResponseWriter, err error) {
 	case errors.Is(err, dominio.ErrArquivoGrande), errors.As(err, &corpoGrande):
 		api.ResponderErro(w, http.StatusRequestEntityTooLarge, api.Erro{
 			Codigo: "arquivo_grande", Mensagem: "O vídeo passa do limite de " + emMB(a.videos.TamanhoMaximo) + ".",
+		})
+	case errors.Is(err, dominio.ErrVideoNaoEncontrado):
+		api.ResponderErro(w, http.StatusNotFound, api.Erro{
+			Codigo: "video_nao_encontrado", Mensagem: "Vídeo não encontrado.",
+		})
+	case errors.Is(err, dominio.ErrSemResultado):
+		api.ResponderErro(w, http.StatusConflict, api.Erro{
+			Codigo: "sem_resultado", Mensagem: "Este vídeo não tem imagens para baixar.",
 		})
 	default:
 		a.log.Error("falha inesperada", "erro", err)

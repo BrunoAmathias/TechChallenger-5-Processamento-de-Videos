@@ -76,6 +76,14 @@ function mostrar(videos) {
   $("#videos").replaceChildren(...videos.map((video) => {
     const { item, detalhe } = criarItem(video.nome_arquivo);
     detalhe.textContent = `${tamanhoLegivel(video.tamanho)}, enviado em ${formatoDeData.format(new Date(video.criado_em))}`;
+    if (video.status === "concluido") {
+      detalhe.textContent += `, ${video.imagens} ${video.imagens === 1 ? "imagem" : "imagens"}`;
+      const baixar = criar("a", "", "Baixar .zip");
+      baixar.href = `/api/videos/${video.id}/zip`;
+      baixar.download = "";
+      baixar.setAttribute("aria-label", `Baixar imagens de ${video.nome_arquivo}`);
+      item.append(baixar);
+    }
     if (video.motivo_erro) {
       const motivo = criar("div", "item-detalhe falha", video.motivo_erro);
       detalhe.after(motivo);

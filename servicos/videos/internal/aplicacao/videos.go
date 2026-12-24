@@ -29,6 +29,15 @@ type Repositorio interface {
 	Criar(ctx context.Context, video dominio.Video) error
 	// Listar devolve os vídeos do usuário, do mais novo para o mais antigo.
 	Listar(ctx context.Context, usuarioID uuid.UUID, limite int) ([]dominio.Video, error)
+	// Buscar devolve dominio.ErrVideoNaoEncontrado se o vídeo não existir ou for de outro usuário.
+	Buscar(ctx context.Context, usuarioID, videoID uuid.UUID) (dominio.Video, error)
+	// Atualizar aplica o andamento, se o status atual permitir, e devolve o dono do vídeo.
+	Atualizar(ctx context.Context, andamento dominio.Andamento) (usuarioID uuid.UUID, mudou bool, err error)
+}
+
+// Resultados dá acesso aos .zip gerados.
+type Resultados interface {
+	Ler(ctx context.Context, chave string) (io.ReadSeekCloser, error)
 }
 
 // Cache guarda listas prontas por pouco tempo. Uma falha nele nunca impede a operação.
@@ -38,9 +47,10 @@ type Cache interface {
 	Descartar(ctx context.Context, usuarioID uuid.UUID) error
 }
 
-// Videos reúne os casos de uso de envio e listagem.
+// Videos reúne os casos de uso de envio, acompanhamento e download.
 type Videos struct {
 	Arquivos      Arquivos
+	Resultados    Resultados
 	Repositorio   Repositorio
 	Cache         Cache
 	Log           *slog.Logger
@@ -105,6 +115,40 @@ func (v *Videos) Listar(ctx context.Context, usuarioID uuid.UUID, limite int) ([
 		v.Log.Warn("cache não gravado", "erro", err)
 	}
 	return videos, nil
+}
+
+// Atualizar registra o andamento informado pelo processador. Repetir é seguro.
+func (v *Videos) Atualizar(ctx context.Context, andamento dominio.Andamento) error {
+	usuarioID, mudou, err := v.Repositorio.Atualizar(ctx, andamento)
+	if err != nil {
+		return fmt.Errorf("atualizar o vídeo: %w", err)
+	}
+	log := v.Log.With("video_id", andamento.VideoID, "status", andamento.Status)
+	if !mudou {
+		log.Info("andamento ignorado: repetido, fora de ordem ou de vídeo desconhecido")
+		return nil
+	}
+	if err := v.Cache.Descartar(ctx, usuarioID); err != nil {
+		log.Warn("cache não descartado", "erro", err)
+	}
+	log.Info("vídeo atualizado")
+	return nil
+}
+
+// Baixar abre o .zip de um vídeo do usuário. Quem chama deve fechá-lo.
+func (v *Videos) Baixar(ctx context.Context, usuarioID, videoID uuid.UUID) (dominio.Video, io.ReadSeekCloser, error) {
+	video, err := v.Repositorio.Buscar(ctx, usuarioID, videoID)
+	if err != nil {
+		return dominio.Video{}, nil, fmt.Errorf("buscar o vídeo: %w", err)
+	}
+	if video.Status != dominio.Concluido {
+		return dominio.Video{}, nil, dominio.ErrSemResultado
+	}
+	conteudo, err := v.Resultados.Ler(ctx, video.ChaveResultado)
+	if err != nil {
+		return dominio.Video{}, nil, fmt.Errorf("ler o resultado: %w", err)
+	}
+	return video, conteudo, nil
 }
 
 // leitorLimitado falha quando o conteúdo passa do limite, em vez de cortá-lo.

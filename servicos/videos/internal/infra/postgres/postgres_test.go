@@ -149,3 +149,51 @@ func TestPublicarNaoRepeteEntreCopias(t *testing.T) {
 		}
 	}
 }
+
+func TestAtualizarNaoVoltaAtras(t *testing.T) {
+	conexoes := abrir(t)
+	dono := dominio.Dono{ID: uuid.New(), Email: "ana@x.com"}
+	video := criar(t, conexoes, dono, "a.flv")
+	repositorio := Videos{conexoes}
+	processando := dominio.Andamento{VideoID: video.ID, Status: dominio.Processando}
+	concluido := dominio.Andamento{VideoID: video.ID, Status: dominio.Concluido, ChaveResultado: "a.zip", Imagens: 3}
+	falhou := dominio.Andamento{VideoID: video.ID, Status: dominio.Erro, MotivoErro: "corrompido"}
+
+	for i, passo := range []struct {
+		andamento dominio.Andamento
+		muda      bool
+	}{{processando, true}, {processando, false}, {concluido, true}, {concluido, false}, {falhou, false}, {processando, false}} {
+		usuario, mudou, err := repositorio.Atualizar(t.Context(), passo.andamento)
+		if err != nil || mudou != passo.muda || (mudou && usuario != dono.ID) {
+			t.Fatalf("passo %d: mudou=%v, dono=%v (%v)", i, mudou, usuario, err)
+		}
+	}
+	lido, err := repositorio.Buscar(t.Context(), dono.ID, video.ID)
+	if err != nil || lido.Status != dominio.Concluido || lido.ChaveResultado != "a.zip" || lido.Imagens != 3 || lido.MotivoErro != "" {
+		t.Errorf("vídeo inesperado: %+v (%v)", lido, err)
+	}
+	if _, mudou, err := repositorio.Atualizar(t.Context(), dominio.Andamento{VideoID: uuid.New(), Status: dominio.Processando}); mudou || err != nil {
+		t.Errorf("vídeo desconhecido: mudou=%v (%v)", mudou, err)
+	}
+}
+
+func TestAtualizarAceitaOResultadoAntesDoInicio(t *testing.T) {
+	conexoes := abrir(t)
+	dono := dominio.Dono{ID: uuid.New()}
+	video := criar(t, conexoes, dono, "a.flv")
+	falhou := dominio.Andamento{VideoID: video.ID, Status: dominio.Erro, MotivoErro: "corrompido"}
+	if _, mudou, err := (Videos{conexoes}).Atualizar(t.Context(), falhou); !mudou || err != nil {
+		t.Fatalf("mudou=%v (%v)", mudou, err)
+	}
+	if lido, err := (Videos{conexoes}).Buscar(t.Context(), dono.ID, video.ID); err != nil || lido.MotivoErro != "corrompido" {
+		t.Errorf("vídeo inesperado: %+v (%v)", lido, err)
+	}
+}
+
+func TestBuscarNaoMostraOVideoDeOutroUsuario(t *testing.T) {
+	conexoes := abrir(t)
+	video := criar(t, conexoes, dominio.Dono{ID: uuid.New()}, "a.flv")
+	if _, err := (Videos{conexoes}).Buscar(t.Context(), uuid.New(), video.ID); !errors.Is(err, dominio.ErrVideoNaoEncontrado) {
+		t.Errorf("esperava não encontrado, recebeu %v", err)
+	}
+}

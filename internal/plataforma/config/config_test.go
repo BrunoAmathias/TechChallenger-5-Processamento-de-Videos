@@ -43,3 +43,23 @@ func TestOpcionalUsaPadraoQuandoVazia(t *testing.T) {
 		t.Errorf("esperava o valor definido, recebeu %q", got)
 	}
 }
+
+func TestNumeroRecusaValorInvalido(t *testing.T) {
+	var leitor Leitor
+	t.Setenv("LIMITE_TESTE", "")
+	if got := leitor.Numero("LIMITE_TESTE", 5); got != 5 {
+		t.Errorf("esperava o padrão, recebeu %d", got)
+	}
+	t.Setenv("LIMITE_TESTE", "7")
+	if got := leitor.Numero("LIMITE_TESTE", 5); got != 7 || leitor.Erro() != nil {
+		t.Errorf("esperava 7 sem erro, recebeu %d (%v)", got, leitor.Erro())
+	}
+	for _, valor := range []string{"0", "-1", "dez"} {
+		var outro Leitor
+		t.Setenv("LIMITE_TESTE", valor)
+		outro.Numero("LIMITE_TESTE", 5)
+		if outro.Erro() == nil {
+			t.Errorf("%q deveria ser recusado", valor)
+		}
+	}
+}

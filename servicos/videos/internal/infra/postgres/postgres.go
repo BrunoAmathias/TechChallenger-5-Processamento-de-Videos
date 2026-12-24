@@ -4,6 +4,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 	"uuid"
 
@@ -56,28 +57,68 @@ func (v Videos) Criar(ctx context.Context, video dominio.Video) error {
 	})
 }
 
+const colunas = `id::text, usuario_email, nome_arquivo, tamanho, status, coalesce(motivo_erro, ''),
+	criado_em, atualizado_em, coalesce(chave_resultado, ''), coalesce(imagens, 0)`
+
 // Listar devolve os vídeos do usuário, do mais novo para o mais antigo.
 func (v Videos) Listar(ctx context.Context, usuarioID uuid.UUID, limite int) ([]dominio.Video, error) {
 	linhas, err := v.Conexoes.Query(ctx,
-		`SELECT id::text, usuario_email, nome_arquivo, tamanho, status, coalesce(motivo_erro, ''), criado_em, atualizado_em
-		 FROM videos WHERE usuario_id = $1 ORDER BY id DESC LIMIT $2`, usuarioID.String(), limite)
+		`SELECT `+colunas+` FROM videos WHERE usuario_id = $1 ORDER BY id DESC LIMIT $2`, usuarioID.String(), limite)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(linhas, func(linha pgx.CollectableRow) (dominio.Video, error) {
+	return pgx.CollectRows(linhas, leitorDe(usuarioID))
+}
+
+// Buscar devolve um vídeo do usuário. O de outro usuário é tratado como inexistente.
+func (v Videos) Buscar(ctx context.Context, usuarioID, videoID uuid.UUID) (dominio.Video, error) {
+	linhas, err := v.Conexoes.Query(ctx,
+		`SELECT `+colunas+` FROM videos WHERE id = $1 AND usuario_id = $2`, videoID.String(), usuarioID.String())
+	if err != nil {
+		return dominio.Video{}, err
+	}
+	video, err := pgx.CollectExactlyOneRow(linhas, leitorDe(usuarioID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return dominio.Video{}, dominio.ErrVideoNaoEncontrado
+	}
+	return video, err
+}
+
+func leitorDe(usuarioID uuid.UUID) pgx.RowToFunc[dominio.Video] {
+	return func(linha pgx.CollectableRow) (dominio.Video, error) {
 		video := dominio.Video{Dono: dominio.Dono{ID: usuarioID}}
 		var id string
-		err := linha.Scan(&id, &video.Dono.Email, &video.NomeArquivo, &video.Tamanho, &video.Status,
-			&video.MotivoErro, &video.CriadoEm, &video.AtualizadoEm)
+		err := linha.Scan(&id, &video.Dono.Email, &video.NomeArquivo, &video.Tamanho, &video.Status, &video.MotivoErro,
+			&video.CriadoEm, &video.AtualizadoEm, &video.ChaveResultado, &video.Imagens)
 		if err != nil {
 			return dominio.Video{}, err
 		}
 		video.ID, err = uuid.Parse(id)
 		return video, err
-	})
+	}
 }
 
-// Eventos implementa mensageria.Pendentes.
+// Atualizar aplica o andamento em um único comando, para que duas cópias do serviço não
+// se atropelem. Não muda nada se o status atual não permitir.
+func (v Videos) Atualizar(ctx context.Context, a dominio.Andamento) (uuid.UUID, bool, error) {
+	var dono string
+	err := v.Conexoes.QueryRow(ctx,
+		`UPDATE videos
+		 SET status = $2, chave_resultado = nullif($3, ''), imagens = nullif($4, 0), motivo_erro = nullif($5, ''), atualizado_em = now()
+		 WHERE id = $1 AND status = ANY($6)
+		 RETURNING usuario_id::text`,
+		a.VideoID.String(), a.Status, a.ChaveResultado, a.Imagens, a.MotivoErro, a.StatusAnteriores()).Scan(&dono)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.UUID{}, false, nil
+	}
+	if err != nil {
+		return uuid.UUID{}, false, err
+	}
+	usuarioID, err := uuid.Parse(dono)
+	return usuarioID, true, err
+}
+
+// Eventos implementa eventos.Pendentes.
 type Eventos struct{ Conexoes *pgxpool.Pool }
 
 // Publicar entrega até limite eventos à função informada, em ordem, e apaga os que
