@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+spec:
+  type: LoadBalancer
+  selector: { app: grafana }
+  ports:
+    - { name: http, port: 3000 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+spec:
+  selector:
+    matchLabels: { app: grafana }
+  template:
+    metadata:
+      labels: { app: grafana }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 472, runAsGroup: 472, fsGroup: 472, fsGroupChangePolicy: OnRootMismatch, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: grafana
+          image: grafana/grafana:13.4.1
+          ports: [{ name: http, containerPort: 3000 }]
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: fiapx, key: grafana-senha } }
+            - { name: GF_ANALYTICS_REPORTING_ENABLED, value: "false" }
+            - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false" }
+            - { name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES, value: "false" }
+            - { name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true" }
+            - { name: GF_USERS_DEFAULT_LANGUAGE, value: "pt-BR" }
+            - { name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: "/paineis/fiapx.json" }
+            # Os alertas vão para a mesma caixa de e-mail de teste.
+            - { name: GF_SMTP_ENABLED, value: "true" }
+            - { name: GF_SMTP_HOST, value: "email:1025" }
+            - { name: GF_SMTP_FROM_ADDRESS, value: "monitoramento@fiapx.local" }
+            - { name: GF_SERVER_ROOT_URL, value: "http://localhost:3000" }
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 256Mi, ephemeral-storage: 64Mi }
+            limits: { memory: 512Mi, ephemeral-storage: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: provisionamento, mountPath: /etc/grafana/provisioning }
+            - { name: painel, mountPath: /paineis }
+            - { name: temporarios, mountPath: /var/lib/grafana, subPath: dados }
+            - { name: temporarios, mountPath: /tmp, subPath: tmp }
+      volumes:
+        - name: provisionamento
+          configMap:
+            name: grafana-provisionamento
+            items:
+              - { key: fontes.yaml, path: datasources/fontes.yaml }
+              - { key: paineis.yaml, path: dashboards/paineis.yaml }
+              - { key: alertas.yaml, path: alerting/alertas.yaml }
+        - { name: painel, configMap: { name: grafana-painel } }
+        - { name: temporarios, emptyDir: {} } # tudo o que importa vem do provisionamento

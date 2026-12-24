@@ -11,7 +11,7 @@ O usuário envia vídeos, acompanha o status e baixa um `.zip` com as imagens ex
 | 3 | Envio de vídeos e lista de status | Pronta para validação |
 | 4 | Processamento em paralelo e download | Pronta para validação |
 | 5 | E-mail em caso de erro | Pronta para validação |
-| 6 | Kubernetes, monitoramento e teste de pico | A fazer |
+| 6 | Kubernetes, monitoramento e teste de pico | Pronta para validação |
 | 7 | Deploy automático e documentação final | A fazer |
 
 Já é possível criar uma conta, enviar vários vídeos de uma vez, acompanhar o processamento de cada um e baixar as imagens. Se um vídeo falhar, o usuário recebe um e-mail com o motivo.
@@ -44,6 +44,38 @@ Para parar, use `docker compose down`. Acrescente `-v` só se quiser apagar tamb
 
 As senhas do [`.env.example`](.env.example) servem apenas para o ambiente local. Para trocá-las, crie um `.env` com os novos valores antes da primeira execução.
 
+## Kubernetes e monitoramento
+
+No Docker Desktop, ative o Kubernetes em **Settings > Kubernetes** com a opção **kubeadm**, que enxerga as imagens criadas na sua máquina. Reserve pelo menos 4 CPUs e 8 GB de memória. Pare antes o Docker Compose, porque os dois usam a porta 8080. No Windows, rode os comandos no Git Bash ou no WSL:
+
+```sh
+docker compose down
+./scripts/kubernetes.sh
+```
+
+O script cria as imagens, instala o metrics-server se faltar, gera as senhas e espera tudo ficar pronto. Rode de novo para aplicar uma mudança. As senhas ficam só no cluster.
+
+| Endereço | O que é |
+|---|---|
+| http://localhost:8080 | Aplicação |
+| http://localhost:3000 | Painel do Grafana. `./scripts/kubernetes.sh senhas` mostra a senha |
+
+A caixa de e-mail de teste fica em http://localhost:8025 enquanto este comando estiver rodando: `kubectl -n fiapx port-forward service/email 8025`.
+
+O teste de pico envia 100 vídeos, 20 por vez, derruba um processador no meio do trabalho e compara os vídeos aceitos com os finalizados, um por um. Deixe o painel do Grafana aberto para ver as cópias aumentando:
+
+```sh
+./scripts/teste-de-pico.sh
+```
+
+Para seguir um vídeo por todos os serviços, use o identificador dele:
+
+```sh
+kubectl -n fiapx logs -l app.kubernetes.io/part-of=fiapx --tail=-1 --max-log-requests=30 | grep <video_id>
+```
+
+Para apagar tudo, inclusive os vídeos, use `./scripts/kubernetes.sh remover`.
+
 ## Testes
 
 Com o Go, na versão indicada em `go.mod`, e o ffmpeg instalados, e o Docker em execução:
@@ -54,7 +86,7 @@ Com o Go, na versão indicada em `go.mod`, e o ffmpeg instalados, e o Docker em 
 
 O script inicia PostgreSQL, Redis, RabbitMQ, armazenamento e caixa de e-mail descartáveis para os testes de integração. Com `go test ./...`, eles são pulados.
 
-O [CI](.github/workflows/ci.yml) roda a cada pull request: análise do código, vulnerabilidades conhecidas, testes com cobertura mínima de 80% e o ambiente completo no Docker Compose.
+O [CI](.github/workflows/ci.yml) roda a cada pull request: análise do código, vulnerabilidades conhecidas, testes com cobertura mínima de 80%, manifestos do Kubernetes e o ambiente completo no Docker Compose.
 
 ## Organização
 
@@ -65,8 +97,8 @@ servicos/              um diretório por microsserviço
   videos/              envio, status e download
   processador/         extração das imagens e geração do .zip
   notificador/         aviso ao usuário em caso de erro
-internal/plataforma/   código técnico comum: configuração, logs, banco, saúde e HTTP
-deploy/                scripts de criação dos bancos, das filas e rotas do gateway
+internal/plataforma/   código técnico comum: configuração, logs, métricas, banco, saúde e HTTP
+deploy/                Docker Compose, Kubernetes, bancos, filas, rotas e monitoramento
 docs/                  arquitetura e decisões
 ```
 

@@ -39,6 +39,22 @@ jobs:
       - name: Testes com cobertura
         run: ./scripts/testar.sh
 
+  manifestos:
+    name: Manifestos do Kubernetes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conferir os manifestos
+        run: |
+          kubectl kustomize deploy/kubernetes > /tmp/manifestos.yaml
+          docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary < /tmp/manifestos.yaml
+      - name: Conferir a configuração do Prometheus
+        run: |
+          docker run --rm -v "$PWD/deploy/monitoramento:/configuracao:ro" --entrypoint promtool \
+            prom/prometheus:v3.17.0 check config --syntax-only /configuracao/prometheus.yml
+      - name: Conferir os scripts
+        run: shellcheck --exclude=SC2155 scripts/*.sh deploy/*/*.sh
+
   ambiente:
     name: Ambiente completo
     runs-on: ubuntu-latest

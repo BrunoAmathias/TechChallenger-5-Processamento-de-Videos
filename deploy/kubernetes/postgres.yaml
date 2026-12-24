@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: { app: postgres }
+  ports:
+    - { name: postgres, port: 5432 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70, fsGroupChangePolicy: OnRootMismatch, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: postgres
+          image: postgres:18.7-alpine
+          ports: [{ name: postgres, containerPort: 5432 }]
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: fiapx, key: postgres-senha } }
+            - name: ACESSO_BANCO_SENHA
+              valueFrom: { secretKeyRef: { name: fiapx, key: acesso-banco-senha } }
+            - name: VIDEOS_BANCO_SENHA
+              valueFrom: { secretKeyRef: { name: fiapx, key: videos-banco-senha } }
+            - name: NOTIFICADOR_BANCO_SENHA
+              valueFrom: { secretKeyRef: { name: fiapx, key: notificador-banco-senha } }
+          readinessProbe:
+            # Via TCP: durante a criação dos bancos, o PostgreSQL só responde pelo socket local.
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, postgres] }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 128Mi, ephemeral-storage: 16Mi }
+            limits: { memory: 512Mi, ephemeral-storage: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: dados, mountPath: /var/lib/postgresql }
+            - { name: criacao, mountPath: /docker-entrypoint-initdb.d }
+            - { name: temporarios, mountPath: /var/run/postgresql, subPath: run }
+            - { name: temporarios, mountPath: /tmp, subPath: tmp }
+      volumes:
+        - { name: criacao, configMap: { name: postgres-criacao } }
+        - { name: temporarios, emptyDir: {} }
+  volumeClaimTemplates:
+    - metadata: { name: dados }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 2Gi } }

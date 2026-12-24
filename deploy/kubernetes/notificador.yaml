@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notificador
+spec:
+  selector:
+    matchLabels: { app: notificador }
+  template:
+    metadata:
+      labels: { app: notificador }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: notificador
+          image: fiapx-notificador:local
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: metricas, containerPort: 9090 }
+          env:
+            - name: BANCO_SENHA
+              valueFrom: { secretKeyRef: { name: fiapx, key: notificador-banco-senha } }
+            - { name: BANCO_URL, value: "postgres://notificador:$(BANCO_SENHA)@postgres:5432/notificador?sslmode=disable" }
+            - name: RABBITMQ_SENHA
+              valueFrom: { secretKeyRef: { name: fiapx, key: rabbitmq-senha } }
+            - { name: RABBITMQ_URL, value: "amqp://fiapx:$(RABBITMQ_SENHA)@rabbitmq:5672/" }
+            - { name: SMTP_SERVIDOR, value: "email:1025" }
+            - { name: SMTP_SEGURO, value: "nao" }
+            - { name: EMAIL_REMETENTE, value: "FIAP X <nao-responda@fiapx.local>" }
+            - { name: ENDERECO_APLICACAO, value: "http://localhost:8080" }
+          startupProbe:
+            httpGet: { path: /saude/vivo, port: http }
+            periodSeconds: 1
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /saude/vivo, port: http }
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /saude/pronto, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 20m, memory: 32Mi, ephemeral-storage: 16Mi }
+            limits: { memory: 128Mi, ephemeral-storage: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

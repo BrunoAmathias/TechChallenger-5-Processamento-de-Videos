@@ -27,7 +27,7 @@ func AoReceber(log *slog.Logger, avisar func(context.Context, dominio.Falha) err
 		falha, err := ler(corpo)
 		if err != nil {
 			// Repetir não mudaria o conteúdo. O corpo não vai para o log porque tem o e-mail.
-			log.Error("evento inválido descartado", "video_id", falha.VideoID, "erro", err)
+			log.ErrorContext(ctx, "evento inválido descartado", "erro", err)
 			return nil
 		}
 		if err := avisar(ctx, falha); err != nil {

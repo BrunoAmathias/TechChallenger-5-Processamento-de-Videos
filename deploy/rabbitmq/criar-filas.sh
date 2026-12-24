@@ -9,6 +9,6 @@ credencial=$(printf '%s:%s' "$RABBITMQ_USUARIO" "$RABBITMQ_SENHA" | base64 | tr 
 wget -q -O /dev/null \
     --header "Authorization: Basic $credencial" \
     --header 'Content-Type: application/json' \
-    --post-file /definitions.json \
+    --post-file "${DEFINICOES:-/definitions.json}" \
     "$RABBITMQ_API/api/definitions"
 echo "Exchanges e filas criadas."

@@ -1,0 +1,47 @@
+# Caixa de e-mail de teste: recebe tudo e não entrega nada para fora.
+apiVersion: v1
+kind: Service
+metadata:
+  name: email
+spec:
+  selector: { app: email }
+  ports:
+    - { name: smtp, port: 1025 }
+    - { name: http, port: 8025 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: email
+spec:
+  selector:
+    matchLabels: { app: email }
+  template:
+    metadata:
+      labels: { app: email }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: email
+          image: axllent/mailpit:v1.35.1
+          ports:
+            - { name: smtp, containerPort: 1025 }
+            - { name: http, containerPort: 8025 }
+          env:
+            - { name: MP_DISABLE_VERSION_CHECK, value: "true" }
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 20m, memory: 32Mi, ephemeral-storage: 16Mi }
+            limits: { memory: 128Mi, ephemeral-storage: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: temporarios, mountPath: /tmp }
+      volumes:
+        - { name: temporarios, emptyDir: {} }

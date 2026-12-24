@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: videos
+spec:
+  selector: { app: videos }
+  ports:
+    - { name: http, port: 8080 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: videos
+spec:
+  # A quantidade de cópias é definida em escala.yaml.
+  selector:
+    matchLabels: { app: videos }
+  template:
+    metadata:
+      labels: { app: videos }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 620 # maior que preStop + ENCERRAMENTO_SEGUNDOS
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: videos
+          image: fiapx-videos:local
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: metricas, containerPort: 9090 }
+          env:
+            - name: BANCO_SENHA
+              valueFrom: { secretKeyRef: { name: fiapx, key: videos-banco-senha } }
+            - { name: BANCO_URL, value: "postgres://videos:$(BANCO_SENHA)@postgres:5432/videos?sslmode=disable" }
+            - { name: REDIS_ENDERECO, value: "redis:6379" }
+            - name: RABBITMQ_SENHA
+              valueFrom: { secretKeyRef: { name: fiapx, key: rabbitmq-senha } }
+            - { name: RABBITMQ_URL, value: "amqp://fiapx:$(RABBITMQ_SENHA)@rabbitmq:5672/" }
+            - { name: ARMAZENAMENTO_ENDERECO, value: "armazenamento:8333" }
+            - { name: ARMAZENAMENTO_SEGURO, value: "nao" }
+            - name: ARMAZENAMENTO_CHAVE
+              valueFrom: { secretKeyRef: { name: fiapx, key: armazenamento-chave } }
+            - name: ARMAZENAMENTO_SEGREDO
+              valueFrom: { secretKeyRef: { name: fiapx, key: armazenamento-segredo } }
+            - { name: TAMANHO_MAXIMO_MB, value: "500" }
+            # Uma cópia que sai de cena termina antes os envios que está recebendo.
+            - { name: ENCERRAMENTO_SEGUNDOS, value: "600" }
+            # Cada envio ocupa algumas dezenas de MiB. O Go libera memória antes do limite.
+            - { name: GOMEMLIMIT, value: "900MiB" }
+          startupProbe:
+            httpGet: { path: /saude/vivo, port: http }
+            periodSeconds: 1
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /saude/vivo, port: http }
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /saude/pronto, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          lifecycle:
+            # Tempo para o cluster parar de mandar requisições a esta cópia.
+            preStop: { sleep: { seconds: 5 } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi, ephemeral-storage: 16Mi }
+            limits: { cpu: 1, memory: 1Gi, ephemeral-storage: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

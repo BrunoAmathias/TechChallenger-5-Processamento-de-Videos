@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/api"
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/registro"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/aplicacao"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/dominio"
 )
@@ -73,11 +74,11 @@ func (a *API) enviar(w http.ResponseWriter, r *http.Request) {
 	video, err := a.receber(r, dono)
 	if err != nil {
 		if r.Context().Err() != nil {
-			a.log.Info("envio interrompido pelo cliente", "usuario_id", dono.ID)
+			a.log.InfoContext(r.Context(), "envio interrompido pelo cliente", "usuario_id", dono.ID)
 			return
 		}
 		_, _ = io.CopyN(io.Discard, corpo, leituraAposRecusa)
-		a.falhar(w, err)
+		a.falhar(w, r, err)
 		return
 	}
 	api.Responder(w, http.StatusAccepted, paraResposta(video))
@@ -125,7 +126,7 @@ func (a *API) listar(w http.ResponseWriter, r *http.Request) {
 	}
 	videos, err := a.videos.Listar(r.Context(), dono.ID, limite)
 	if err != nil {
-		a.falhar(w, err)
+		a.falhar(w, r, err)
 		return
 	}
 	resposta := struct {
@@ -145,12 +146,13 @@ func (a *API) baixar(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
-		a.falhar(w, dominio.ErrVideoNaoEncontrado)
+		a.falhar(w, r, dominio.ErrVideoNaoEncontrado)
 		return
 	}
+	r = r.WithContext(registro.ComVideo(r.Context(), id.String()))
 	video, conteudo, err := a.videos.Baixar(r.Context(), dono.ID, id)
 	if err != nil {
-		a.falhar(w, err)
+		a.falhar(w, r, err)
 		return
 	}
 	defer conteudo.Close() //nolint:errcheck // aberto só para leitura
@@ -161,7 +163,7 @@ func (a *API) baixar(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "", video.AtualizadoEm, conteudo)
 }
 
-func (a *API) falhar(w http.ResponseWriter, err error) {
+func (a *API) falhar(w http.ResponseWriter, r *http.Request, err error) {
 	var corpoGrande *http.MaxBytesError
 	switch {
 	case errors.Is(err, errArquivoAusente):
@@ -189,7 +191,7 @@ func (a *API) falhar(w http.ResponseWriter, err error) {
 			Codigo: "sem_resultado", Mensagem: "Este vídeo não tem imagens para baixar.",
 		})
 	default:
-		a.log.Error("falha inesperada", "erro", err)
+		a.log.ErrorContext(r.Context(), "falha inesperada", "erro", err)
 		api.ResponderErro(w, http.StatusInternalServerError, api.Erro{
 			Codigo: "erro_interno", Mensagem: "Algo deu errado. Tente de novo em instantes.",
 		})

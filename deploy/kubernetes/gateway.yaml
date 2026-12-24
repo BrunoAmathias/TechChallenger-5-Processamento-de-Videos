@@ -1,0 +1,64 @@
+# Única entrada da aplicação. Usa as mesmas rotas do Docker Compose.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  type: LoadBalancer
+  selector: { app: gateway }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: gateway }
+  template:
+    metadata:
+      labels: { app: gateway }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        # A conferência do token quase não reaproveita conexões. Em um pico, a faixa padrão
+        # de portas de saída acaba e o Traefik passa a responder 500.
+        sysctls: [{ name: net.ipv4.ip_local_port_range, value: "1024 65535" }]
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: gateway
+          image: traefik:v3.8.3
+          args:
+            - --entrypoints.web.address=:8000
+            # O padrão de 60 segundos interromperia envios em conexões lentas.
+            - --entrypoints.web.transport.respondingTimeouts.readTimeout=30m
+            - --providers.file.filename=/etc/traefik/rotas.yml
+            - --ping=true
+            - --ping.entrypoint=web
+            - --global.checkNewVersion=false
+            - --global.sendAnonymousUsage=false
+          ports: [{ name: http, containerPort: 8000 }]
+          readinessProbe:
+            httpGet: { path: /ping, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /ping, port: http }
+          lifecycle:
+            # Tempo para o cluster parar de mandar requisições a esta cópia.
+            preStop: { sleep: { seconds: 5 } }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi, ephemeral-storage: 16Mi }
+            limits: { memory: 256Mi, ephemeral-storage: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: rotas, mountPath: /etc/traefik }
+      volumes:
+        - { name: rotas, configMap: { name: gateway-rotas } }

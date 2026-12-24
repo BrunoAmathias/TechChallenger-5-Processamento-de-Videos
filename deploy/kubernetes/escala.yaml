@@ -1,0 +1,43 @@
+# Escalonamento automático. Precisa do metrics-server, que mede a CPU de cada cópia.
+#
+# A porcentagem é sobre o valor em resources.requests. Um processador trabalhando usa um
+# núcleo inteiro, o dobro do que pede. Assim, enquanto houver vídeos na fila, a média fica
+# acima do alvo e surgem mais cópias, até o máximo.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: processador
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: processador }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 80 } }
+  behavior:
+    # Espera antes de reduzir, porque o uso de CPU cai por instantes entre um vídeo e outro.
+    scaleDown: { stabilizationWindowSeconds: 120 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: videos
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: videos }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 80 } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: acesso
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: acesso }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 80 } }

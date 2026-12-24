@@ -19,6 +19,7 @@ import (
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/infra/api"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/infra/cache"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/infra/eventos"
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/infra/metricas"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/infra/postgres"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/migracoes"
 )
@@ -63,6 +64,7 @@ func montar(ctx context.Context, log *slog.Logger, cfg *config.Leitor) (servico.
 		Log:           log,
 		TamanhoMaximo: int64(maximoMB) << 20,
 		AoCriar:       despachante.Avisar,
+		Contar:        metricas.Contar,
 	}
 	andamento := &mensageria.Consumidor{
 		URL: rabbitURL, Fila: "videos.resultados", Simultaneos: 10, PrazoParaTerminar: prazoParaTerminar, Log: log,

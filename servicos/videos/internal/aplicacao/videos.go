@@ -11,6 +11,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/registro"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/videos/internal/dominio"
 )
 
@@ -57,6 +58,8 @@ type Videos struct {
 	TamanhoMaximo int64
 	// AoCriar avisa que há um pedido novo para publicar. Não pode bloquear.
 	AoCriar func()
+	// Contar registra, para o monitoramento, que um vídeo chegou ao status.
+	Contar func(dominio.Status)
 }
 
 // Enviar guarda o arquivo e registra o pedido de processamento. Quando ela devolve
@@ -73,6 +76,7 @@ func (v *Videos) Enviar(ctx context.Context, dono dominio.Dono, nomeArquivo stri
 	if err != nil {
 		return dominio.Video{}, err
 	}
+	ctx = registro.ComVideo(ctx, video.ID.String())
 	completo := io.MultiReader(bytes.NewReader(inicio), conteudo)
 	video.Tamanho, err = v.Arquivos.Gravar(ctx, video.ChaveOriginal(), &leitorLimitado{completo, v.TamanhoMaximo})
 	if err != nil {
@@ -85,16 +89,17 @@ func (v *Videos) Enviar(ctx context.Context, dono dominio.Dono, nomeArquivo stri
 		ctxLimpeza, cancelar := context.WithTimeout(context.WithoutCancel(ctx), tempoDeLimpeza)
 		defer cancelar()
 		if erroLimpeza := v.Arquivos.Apagar(ctxLimpeza, video.ChaveOriginal()); erroLimpeza != nil {
-			v.Log.Error("arquivo sem registro não foi apagado", "chave", video.ChaveOriginal(), "erro", erroLimpeza)
+			v.Log.ErrorContext(ctx, "arquivo sem registro não foi apagado", "chave", video.ChaveOriginal(), "erro", erroLimpeza)
 		}
 		return dominio.Video{}, fmt.Errorf("registrar o vídeo: %w", err)
 	}
 
 	v.AoCriar()
+	v.Contar(video.Status)
 	if err := v.Cache.Descartar(ctx, dono.ID); err != nil {
-		v.Log.Warn("cache não descartado", "erro", err)
+		v.Log.WarnContext(ctx, "cache não descartado", "erro", err)
 	}
-	v.Log.Info("vídeo recebido", "video_id", video.ID, "usuario_id", dono.ID, "tamanho", video.Tamanho)
+	v.Log.InfoContext(ctx, "vídeo recebido", "usuario_id", dono.ID, "tamanho", video.Tamanho)
 	return video, nil
 }
 
@@ -102,7 +107,7 @@ func (v *Videos) Enviar(ctx context.Context, dono dominio.Dono, nomeArquivo stri
 func (v *Videos) Listar(ctx context.Context, usuarioID uuid.UUID, limite int) ([]dominio.Video, error) {
 	videos, existe, err := v.Cache.Ler(ctx, usuarioID, limite)
 	if err != nil {
-		v.Log.Warn("cache indisponível, lendo do banco", "erro", err)
+		v.Log.WarnContext(ctx, "cache indisponível, lendo do banco", "erro", err)
 	}
 	if existe {
 		return videos, nil
@@ -112,7 +117,7 @@ func (v *Videos) Listar(ctx context.Context, usuarioID uuid.UUID, limite int) ([
 		return nil, fmt.Errorf("listar os vídeos: %w", err)
 	}
 	if err := v.Cache.Gravar(ctx, usuarioID, limite, videos); err != nil {
-		v.Log.Warn("cache não gravado", "erro", err)
+		v.Log.WarnContext(ctx, "cache não gravado", "erro", err)
 	}
 	return videos, nil
 }
@@ -123,15 +128,16 @@ func (v *Videos) Atualizar(ctx context.Context, andamento dominio.Andamento) err
 	if err != nil {
 		return fmt.Errorf("atualizar o vídeo: %w", err)
 	}
-	log := v.Log.With("video_id", andamento.VideoID, "status", andamento.Status)
+	log := v.Log.With("status", andamento.Status)
 	if !mudou {
-		log.Info("andamento ignorado: repetido, fora de ordem ou de vídeo desconhecido")
+		log.InfoContext(ctx, "andamento ignorado: repetido, fora de ordem ou de vídeo desconhecido")
 		return nil
 	}
 	if err := v.Cache.Descartar(ctx, usuarioID); err != nil {
-		log.Warn("cache não descartado", "erro", err)
+		log.WarnContext(ctx, "cache não descartado", "erro", err)
 	}
-	log.Info("vídeo atualizado")
+	v.Contar(andamento.Status)
+	log.InfoContext(ctx, "vídeo atualizado")
 	return nil
 }
 

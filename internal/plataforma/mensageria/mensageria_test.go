@@ -1,9 +1,11 @@
 package mensageria
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -13,6 +15,7 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/ambienteteste"
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/registro"
 )
 
 const prazo = 10 * time.Second
@@ -159,6 +162,20 @@ func TestConsumidorSoContaFalhasDaPropriaMensagem(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if n := contar("defeituosa"); n != 3 {
 		t.Errorf("esperava a primeira entrega e duas tentativas, houve %d", n)
+	}
+}
+
+func TestTratarIdentificaOVideoNosLogs(t *testing.T) {
+	var saida bytes.Buffer
+	log := registro.Novo(&saida, "teste")
+	c := &Consumidor{Log: log, Tratar: func(ctx context.Context, _ string, _ []byte) error {
+		log.InfoContext(ctx, "tratando")
+		return errors.New("falhou")
+	}}
+	// Sem conexão, a resposta também falha: são três linhas, todas do mesmo vídeo.
+	c.tratar(t.Context(), t.Context(), amqp.Delivery{Body: []byte(`{"video_id":"v1"}`)})
+	if linhas, com := strings.Count(saida.String(), "\n"), strings.Count(saida.String(), `"video_id":"v1"`); linhas != 3 || com != 3 {
+		t.Errorf("esperava 3 linhas com o vídeo, recebeu:\n%s", saida.String())
 	}
 }
 

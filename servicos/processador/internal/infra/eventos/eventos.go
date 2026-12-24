@@ -80,7 +80,7 @@ func AoReceber(log *slog.Logger, atender func(context.Context, dominio.Pedido) e
 		var evento videoEnviado
 		if err := json.Unmarshal(corpo, &evento); err != nil || evento.VideoID == "" || evento.UsuarioID == "" {
 			// Sem saber qual é o vídeo, não há o que repetir nem a quem avisar.
-			log.Error("pedido ilegível descartado", "corpo", string(corpo), "erro", err)
+			log.ErrorContext(ctx, "pedido ilegível descartado", "corpo", string(corpo), "erro", err)
 			return nil
 		}
 		err := atender(ctx, dominio.Pedido(evento))

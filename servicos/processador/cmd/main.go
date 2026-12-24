@@ -19,6 +19,7 @@ import (
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/processador/internal/infra/arquivos"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/processador/internal/infra/eventos"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/processador/internal/infra/ffmpeg"
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/processador/internal/infra/metricas"
 )
 
 const (
@@ -62,6 +63,7 @@ func montar(ctx context.Context, log *slog.Logger, cfg *config.Leitor) (servico.
 		Log:         log,
 		Pasta:       pasta,
 		TempoMaximo: tempoMaximo,
+		Medir:       metricas.Medir,
 	}
 	pedidos := &mensageria.Consumidor{
 		URL: rabbitURL, Fila: filaPedidos, Simultaneos: simultaneos, PrazoParaTerminar: prazoParaTerminar, Log: log,

@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  # Encontra sozinho cada cópia dos serviços: todo container com uma porta chamada "metricas".
+  - job_name: servicos
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: { own_namespace: true }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metricas, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_pod_label_app], target_label: servico }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: copia }
+
+  # Tamanho das filas, uma por uma
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params: { family: [queue_coarse_metrics] }
+    static_configs:
+      - targets: [rabbitmq:15692]

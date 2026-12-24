@@ -33,15 +33,14 @@ type Notificador struct {
 
 // Avisar envia um único aviso por vídeo. Com erro, deve ser chamado de novo.
 func (n *Notificador) Avisar(ctx context.Context, falha dominio.Falha) error {
-	log := n.Log.With("video_id", falha.VideoID)
 	chamou, err := n.Registro.UmaVez(ctx, falha.VideoID, func() error {
 		err := n.Carteiro.Enviar(ctx, falha)
 		if errors.Is(err, dominio.ErrDestinatarioRecusado) {
-			log.Error("aviso não entregue", "erro", err)
+			n.Log.ErrorContext(ctx, "aviso não entregue", "erro", err)
 			return nil // registra, para não tentar de novo
 		}
 		if err == nil {
-			log.Info("aviso enviado")
+			n.Log.InfoContext(ctx, "aviso enviado")
 		}
 		return err
 	})
@@ -49,7 +48,7 @@ func (n *Notificador) Avisar(ctx context.Context, falha dominio.Falha) error {
 		return fmt.Errorf("avisar o usuário: %w", err)
 	}
 	if !chamou {
-		log.Info("aviso repetido ignorado")
+		n.Log.InfoContext(ctx, "aviso repetido ignorado")
 	}
 	return nil
 }

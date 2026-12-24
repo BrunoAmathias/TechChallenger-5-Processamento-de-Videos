@@ -9,8 +9,10 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/config"
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/metricas"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/registro"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/saude"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/servidor"
@@ -43,6 +45,16 @@ func Principal(nome string, montar Montar) {
 func Executar(ctx context.Context, log *slog.Logger, montar Montar) error {
 	var cfg config.Leitor
 	endereco := cfg.Opcional("ENDERECO_HTTP", ":8080")
+	// Um envio grande pode levar mais que o padrão para terminar. O prazo para o container
+	// parar precisa ser maior que este.
+	prazo := time.Duration(cfg.Numero("ENCERRAMENTO_SEGUNDOS", 10)) * time.Second
+	// Aberta antes de tudo para continuar atendendo enquanto o serviço encerra.
+	encerrarMetricas, err := metricas.Atender(ctx, cfg.Opcional("ENDERECO_METRICAS", ":9090"))
+	if err != nil {
+		return err
+	}
+	defer encerrarMetricas()
+
 	partes, err := montar(ctx, log, &cfg)
 	if err != nil {
 		return err
@@ -60,5 +72,5 @@ func Executar(ctx context.Context, log *slog.Logger, montar Montar) error {
 	if partes.Rotas != nil {
 		partes.Rotas(mux)
 	}
-	return servidor.Executar(ctx, log, ouvinte, mux)
+	return servidor.Executar(ctx, log, ouvinte, metricas.MedirHTTP(mux), prazo)
 }

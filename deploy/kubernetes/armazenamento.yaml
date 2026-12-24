@@ -1,0 +1,56 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: armazenamento
+spec:
+  selector: { app: armazenamento }
+  ports:
+    - { name: s3, port: 8333 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: armazenamento
+spec:
+  serviceName: armazenamento
+  selector:
+    matchLabels: { app: armazenamento }
+  template:
+    metadata:
+      labels: { app: armazenamento }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: armazenamento
+          image: chrislusf/seaweedfs:4.59
+          args: [mini, -dir=/data, "-bucket=videos,resultados", -webdav=false, -admin.ui=false]
+          ports: [{ name: s3, containerPort: 8333 }]
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom: { secretKeyRef: { name: fiapx, key: armazenamento-chave } }
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: fiapx, key: armazenamento-segredo } }
+            # O Go libera memória antes de chegar ao limite do container.
+            - { name: GOMEMLIMIT, value: "1GiB" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: s3 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 256Mi, ephemeral-storage: 16Mi }
+            limits: { memory: 2Gi, ephemeral-storage: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: dados, mountPath: /data }
+            - { name: temporarios, mountPath: /tmp }
+      volumes:
+        - { name: temporarios, emptyDir: {} }
+  volumeClaimTemplates:
+    - metadata: { name: dados }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 20Gi } }

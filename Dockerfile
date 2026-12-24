@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# Um único Dockerfile para os quatro serviços:
+# Um único Dockerfile para todos os serviços:
 #   docker build --build-arg SERVICO=acesso .
 #   docker build --build-arg SERVICO=processador --target processador .
 
