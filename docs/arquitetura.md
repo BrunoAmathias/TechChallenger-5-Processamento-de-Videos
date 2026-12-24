@@ -118,6 +118,7 @@ A garantia vale para todo vídeo confirmado ao usuário com o código 202: ele t
 | Falha que se repete | Após três novas tentativas, o pedido vai para `processador.falhas` e o vídeo recebe o status `erro` |
 | Arquivo inválido | O erro é definitivo: o vídeo vai direto para `erro`, sem novas tentativas |
 | Servidor de e-mail fora do ar | O aviso volta para a fila e é enviado quando o servidor voltar |
+| Muitas requisições ao mesmo tempo | O Kubernetes cria mais cópias das APIs, e o gateway divide as requisições entre elas |
 | Vídeo que não termina | Após 15 minutos de extração, o vídeo recebe o status `erro` |
 | Processador encerrado de propósito | Ele para de receber pedidos e tem 45 segundos para terminar os atuais. Os que sobrarem voltam para a fila |
 | O mesmo evento chega duas vezes | O consumidor identifica o vídeo e não repete o resultado nem o e-mail |
@@ -125,6 +126,32 @@ A garantia vale para todo vídeo confirmado ao usuário com o código 202: ele t
 ## Escala
 
 Os serviços não guardam estado local, então podem ter várias cópias. O processador escala separadamente das APIs, porque é ele que consome CPU. Cada cópia processa `VIDEOS_SIMULTANEOS` vídeos por vez, e as cópias dividem a mesma fila.
+
+No Kubernetes, a quantidade de cópias acompanha o uso de CPU:
+
+| Serviço | Mínimo | Máximo | Quando aumenta |
+|---|---|---|---|
+| Processador, com um vídeo por cópia | 2 | 6 | CPU média acima de 80% do valor reservado |
+| Vídeos | 2 | 4 | A mesma regra |
+| Acesso | 2 | 4 | A mesma regra |
+
+Ao reduzir, nada se perde: o processador termina o vídeo atual ou o devolve para a fila, e o serviço de vídeos tem até 10 minutos para concluir os envios que está recebendo. A [decisão 008](adr/008-escala-e-monitoramento.md) explica as escolhas.
+
+## Monitoramento
+
+Cada serviço expõe suas medidas na porta 9090, que não é acessível pelo gateway. O Prometheus encontra as cópias sozinho e lê também o tamanho das filas no RabbitMQ. O painel do Grafana mostra:
+
+| O que | Medida |
+|---|---|
+| Vídeos enviados, concluídos e com erro | `fiapx_videos_total`, por status |
+| Tamanho da fila | `rabbitmq_detailed_queue_messages_ready` e `_unacked` |
+| Tempo por vídeo | `fiapx_processamento_segundos` |
+| Tempo de resposta e falhas das APIs | `fiapx_http_segundos`, por rota e código |
+| Cópias de cada serviço | `up` |
+
+Três ou mais vídeos com erro em cinco minutos geram um alerta por e-mail à operação.
+
+Os logs são linhas em JSON com o campo `servico`. Tudo o que diz respeito a um vídeo leva também o `video_id`, o mesmo em todos os serviços. Filtrar por ele mostra o caminho completo, do envio ao resultado.
 
 ## Organização do código
 

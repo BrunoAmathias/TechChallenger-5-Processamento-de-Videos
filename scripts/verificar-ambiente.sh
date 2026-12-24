@@ -2,7 +2,7 @@
 # Confere se o ambiente do Docker Compose subiu com as regras definidas na arquitetura.
 # Uso: docker compose up -d --build --wait && ./scripts/verificar-ambiente.sh
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 gateway="http://localhost:${PORTA_GATEWAY:-8080}"
 falhas=0

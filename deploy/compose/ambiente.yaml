@@ -111,7 +111,7 @@ services:
       NOTIFICADOR_BANCO_SENHA: ${NOTIFICADOR_BANCO_SENHA:?defina no .env}
     volumes:
       - dados-postgres:/var/lib/postgresql
-      - ../postgres:/docker-entrypoint-initdb.d:ro
+      - ../postgres/01-criar-bancos.sh:/docker-entrypoint-initdb.d/01-criar-bancos.sh:ro
     healthcheck:
       # Via TCP: durante a criação dos bancos, o PostgreSQL só responde pelo socket local.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]

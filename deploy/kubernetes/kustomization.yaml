@@ -1,0 +1,32 @@
+# Ambiente completo no Kubernetes. Use ./scripts/kubernetes.sh, que também cria os
+# segredos e as imagens.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: fiapx
+labels:
+  - pairs: { app.kubernetes.io/part-of: fiapx }
+    includeTemplates: true
+resources:
+  - namespace.yaml
+  # Os mesmos arquivos de configuração usados pelo Docker Compose
+  - ../postgres
+  - ../rabbitmq
+  - ../traefik
+  - ../monitoramento
+  # Dependências
+  - postgres.yaml
+  - redis.yaml
+  - rabbitmq.yaml
+  - armazenamento.yaml
+  - email.yaml
+  # Aplicação
+  - gateway.yaml
+  - web.yaml
+  - acesso.yaml
+  - videos.yaml
+  - processador.yaml
+  - notificador.yaml
+  - escala.yaml
+  # Monitoramento
+  - prometheus.yaml
+  - grafana.yaml

@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+  - name: prometheus-configuracao
+    files: [prometheus.yml]
+  - name: grafana-provisionamento
+    files: [grafana/fontes.yaml, grafana/paineis.yaml, grafana/alertas.yaml]
+  - name: grafana-painel
+    files: [grafana/fiapx.json]

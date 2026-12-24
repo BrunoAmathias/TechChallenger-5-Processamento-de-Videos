@@ -36,13 +36,21 @@ http:
   services:
     acesso:
       loadBalancer:
+        serversTransport: sem-reuso
         servers:
           - url: http://acesso:8080
     videos:
       loadBalancer:
+        serversTransport: sem-reuso
         servers:
           - url: http://videos:8080
     web:
       loadBalancer:
+        serversTransport: sem-reuso
         servers:
           - url: http://web:8080
+  serversTransports:
+    # Uma conexão por requisição. Com reuso, as cópias criadas durante um pico no Kubernetes
+    # quase não receberiam trabalho, porque as conexões antigas continuariam nas primeiras.
+    sem-reuso:
+      maxIdleConnsPerHost: -1

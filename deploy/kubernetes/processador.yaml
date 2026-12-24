@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: processador
+spec:
+  # A quantidade de cópias é definida em escala.yaml.
+  selector:
+    matchLabels: { app: processador }
+  template:
+    metadata:
+      labels: { app: processador }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60 # tempo para terminar o vídeo em andamento
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, fsGroupChangePolicy: OnRootMismatch, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: processador
+          image: fiapx-processador:local
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: metricas, containerPort: 9090 }
+          env:
+            - name: RABBITMQ_SENHA
+              valueFrom: { secretKeyRef: { name: fiapx, key: rabbitmq-senha } }
+            - { name: RABBITMQ_URL, value: "amqp://fiapx:$(RABBITMQ_SENHA)@rabbitmq:5672/" }
+            - { name: ARMAZENAMENTO_ENDERECO, value: "armazenamento:8333" }
+            - { name: ARMAZENAMENTO_SEGURO, value: "nao" }
+            - name: ARMAZENAMENTO_CHAVE
+              valueFrom: { secretKeyRef: { name: fiapx, key: armazenamento-chave } }
+            - name: ARMAZENAMENTO_SEGREDO
+              valueFrom: { secretKeyRef: { name: fiapx, key: armazenamento-segredo } }
+            - { name: VIDEOS_SIMULTANEOS, value: "1" }
+            - { name: TEMPO_MAXIMO_MINUTOS, value: "15" }
+          startupProbe:
+            httpGet: { path: /saude/vivo, port: http }
+            periodSeconds: 1
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /saude/vivo, port: http }
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /saude/pronto, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 500m, memory: 256Mi, ephemeral-storage: 1Gi }
+            limits: { cpu: 1, memory: 1Gi, ephemeral-storage: 21Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: trabalho, mountPath: /trabalho }
+      volumes:
+        - name: trabalho # exclusivo de cada cópia
+          emptyDir: { sizeLimit: 20Gi }

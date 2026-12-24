@@ -1,0 +1,58 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: acesso
+spec:
+  selector: { app: acesso }
+  ports:
+    - { name: http, port: 8080 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: acesso
+spec:
+  # A quantidade de cópias é definida em escala.yaml.
+  selector:
+    matchLabels: { app: acesso }
+  template:
+    metadata:
+      labels: { app: acesso }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: acesso
+          image: fiapx-acesso:local
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: metricas, containerPort: 9090 }
+          env:
+            - name: BANCO_SENHA
+              valueFrom: { secretKeyRef: { name: fiapx, key: acesso-banco-senha } }
+            - { name: BANCO_URL, value: "postgres://acesso:$(BANCO_SENHA)@postgres:5432/acesso?sslmode=disable" }
+            - name: TOKEN_CHAVE
+              valueFrom: { secretKeyRef: { name: fiapx, key: token-chave } }
+            - { name: COOKIE_SEGURO, value: "nao" }
+          startupProbe:
+            httpGet: { path: /saude/vivo, port: http }
+            periodSeconds: 1
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /saude/vivo, port: http }
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /saude/pronto, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          lifecycle:
+            # Tempo para o cluster parar de mandar requisições a esta cópia.
+            preStop: { sleep: { seconds: 5 } }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi, ephemeral-storage: 16Mi }
+            limits: { cpu: 1, memory: 256Mi, ephemeral-storage: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

@@ -1,0 +1,49 @@
+apiVersion: 1
+
+contactPoints:
+  - name: operacao
+    receivers:
+      - uid: operacao
+        type: email
+        settings: { addresses: operacao@fiapx.local }
+
+policies:
+  - receiver: operacao
+    group_by: [alertname]
+    group_wait: 10s
+    repeat_interval: 1h
+
+groups:
+  - name: processamento
+    folder: FIAP X
+    interval: 30s
+    rules:
+      # Um vídeo com erro costuma ser um arquivo com defeito, e o dono dele já recebe um
+      # aviso. Vários em pouco tempo indicam um problema do sistema.
+      - uid: falhas-de-processamento
+        title: Falhas de processamento
+        condition: muitas
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: Três ou mais vídeos terminaram com erro nos últimos 5 minutos.
+          description: Veja os logs do processador e do serviço de vídeos com o status "erro".
+        data:
+          - refId: falhas
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: falhas
+              instant: true
+              # Parte do valor de cinco minutos atrás. O increase() perderia os vídeos que uma
+              # cópia nova contou antes da primeira coleta.
+              expr: clamp_min(sum(max_over_time(fiapx_videos_total{status="erro"}[5m])) - (sum(fiapx_videos_total{status="erro"} offset 5m) or vector(0)), 0)
+          - refId: muitas
+            datasourceUid: __expr__
+            model:
+              refId: muitas
+              type: threshold
+              expression: falhas
+              conditions:
+                - evaluator: { type: gte, params: [3] }
