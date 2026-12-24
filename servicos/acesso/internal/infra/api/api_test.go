@@ -110,6 +110,8 @@ func TestErrosDeCadastroELogin(t *testing.T) {
 	c.esperar(c.chamar("POST", "/usuarios", cadastroDaAna), http.StatusConflict, "email_ja_cadastrado")
 	c.esperar(c.chamar("POST", "/usuarios", `{"nome":""}`), http.StatusUnprocessableEntity, "dados_invalidos")
 	c.esperar(c.chamar("POST", "/entrar", `{"email":"ana@exemplo.com","senha":"errada"}`), http.StatusUnauthorized, "credenciais_invalidas")
+	c.esperar(c.chamar("POST", "/entrar", `{"email":"a\u0000@b.com","senha":"x"}`), http.StatusUnauthorized, "credenciais_invalidas")
+	c.esperar(c.chamar("POST", "/usuarios", `{"nome":"A\u0000","email":"a@b.com","senha":"senha-boa"}`), http.StatusUnprocessableEntity, "dados_invalidos")
 	c.esperar(c.chamar("GET", "/eu", ""), http.StatusUnauthorized, "nao_autenticado")
 	c.esperar(c.chamar("GET", "/interno/verificar", "", "Authorization", "Basic abc"), http.StatusUnauthorized, "nao_autenticado")
 }

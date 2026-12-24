@@ -85,6 +85,10 @@ func (a *Acesso) Cadastrar(ctx context.Context, nome, email, senha string) (domi
 // a conta de outra pessoa.
 func (a *Acesso) Entrar(ctx context.Context, email, senha, origem string) (dominio.Usuario, Token, error) {
 	email = dominio.NormalizarEmail(email)
+	if !dominio.EmailValido(email) {
+		// Nenhum cadastro tem um e-mail assim, então não há o que contar nem buscar.
+		return dominio.Usuario{}, Token{}, dominio.ErrCredenciaisInvalidas
+	}
 
 	// A tentativa é contada antes da conferência, para que pedidos simultâneos não
 	// passem do limite.

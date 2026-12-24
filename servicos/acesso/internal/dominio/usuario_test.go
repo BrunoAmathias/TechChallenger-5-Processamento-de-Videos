@@ -23,6 +23,7 @@ func TestNovoUsuarioValidaCadaCampo(t *testing.T) {
 	}{
 		"nome vazio":              {" ", "ana@exemplo.com", "senha-boa", "nome"},
 		"nome longo":              {strings.Repeat("a", 101), "ana@exemplo.com", "senha-boa", "nome"},
+		"nome com nulo":           {"A\x00na", "ana@exemplo.com", "senha-boa", "nome"},
 		"e-mail sem arroba":       {"Ana", "exemplo.com", "senha-boa", "email"},
 		"e-mail sem domínio":      {"Ana", "ana@localhost", "senha-boa", "email"},
 		"e-mail com nome":         {"Ana", "Ana <ana@exemplo.com>", "senha-boa", "email"},

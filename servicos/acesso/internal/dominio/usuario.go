@@ -6,6 +6,7 @@ import (
 	"net/mail"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -58,8 +59,10 @@ func NovoUsuario(nome, email, senha string) (Usuario, error) {
 		campos["nome"] = "Informe o nome."
 	case utf8.RuneCountInString(usuario.Nome) > tamanhoMaximoNome:
 		campos["nome"] = "Use no máximo 100 caracteres."
+	case strings.ContainsFunc(usuario.Nome, unicode.IsControl):
+		campos["nome"] = "Retire os caracteres inválidos."
 	}
-	if !emailValido(usuario.Email) {
+	if !EmailValido(usuario.Email) {
 		campos["email"] = "Informe um e-mail válido."
 	}
 	switch {
@@ -75,7 +78,8 @@ func NovoUsuario(nome, email, senha string) (Usuario, error) {
 	return usuario, nil
 }
 
-func emailValido(email string) bool {
+// EmailValido confere um e-mail já normalizado.
+func EmailValido(email string) bool {
 	if len(email) > tamanhoMaximoEmail {
 		return false
 	}

@@ -25,6 +25,8 @@ As rotas em `/api/videos` exigem o token, pelo cookie ou pelo cabeçalho `Author
 }
 ```
 
+Qualquer rota com corpo também pode responder 400 `json_invalido` ou 415 `tipo_nao_suportado`. As rotas de acesso respondem 429 quando recebem, da mesma origem, mais de 10 chamadas por segundo de forma contínua.
+
 `campos` só aparece quando o erro se refere a campos específicos.
 
 ## Exemplo
