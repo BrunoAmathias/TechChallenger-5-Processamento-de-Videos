@@ -164,7 +164,7 @@ servicos/<nome>/internal/aplicacao   casos de uso e interfaces de que eles preci
 servicos/<nome>/internal/infra       HTTP, banco, fila e armazenamento
 ```
 
-O compilador do Go impede que um serviço importe o `internal` de outro. Só `internal/plataforma`, com código técnico e sem regra de negócio, é compartilhado. As camadas de cada serviço surgem junto com a primeira função de negócio dele.
+O compilador do Go impede que um serviço importe o `internal` de outro. Só `internal/plataforma`, com código técnico e sem regra de negócio, é compartilhado.
 
 ## Segurança
 
