@@ -35,9 +35,7 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - name: Testes com cobertura
-        run: go test -race -coverprofile=cobertura.out ./...
-      - name: Resumo da cobertura
-        run: go tool cover -func=cobertura.out | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
+        run: ./scripts/testar.sh
 
   ambiente:
     name: Ambiente completo
@@ -45,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Subir com Docker Compose
-        run: cp .env.example .env && docker compose up -d --build --wait --wait-timeout 180
+        run: docker compose up -d --build --wait --wait-timeout 180
       - name: Conferir o ambiente
         run: ./scripts/verificar-ambiente.sh
       - name: Logs em caso de falha

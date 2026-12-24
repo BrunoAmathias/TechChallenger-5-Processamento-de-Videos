@@ -18,10 +18,9 @@ Nesta fase os serviços sobem, conferem suas dependências e respondem às verif
 
 ## Como executar
 
-É preciso ter o Docker com Docker Compose. Na raiz do projeto, crie o arquivo de configuração local, uma única vez, e suba o ambiente:
+É preciso ter o Docker com Docker Compose. Na raiz do projeto:
 
 ```sh
-cp .env.example .env
 docker compose up -d --build --wait
 ```
 
@@ -39,7 +38,7 @@ Para conferir o ambiente inteiro (no Windows, use o Git Bash ou o WSL):
 
 Para parar, use `docker compose down`. Acrescente `-v` só se quiser apagar também os dados.
 
-As senhas do `.env.example` servem apenas para o ambiente local. Para trocá-las, edite o `.env` antes da primeira execução.
+As senhas do [`.env.example`](.env.example) servem apenas para o ambiente local. Para trocá-las, crie um `.env` com os novos valores antes da primeira execução.
 
 ## Testes
 
@@ -49,7 +48,7 @@ Com o Go instalado, na versão indicada em `go.mod`:
 go test ./...
 ```
 
-O [CI](.github/workflows/ci.yml) roda a cada pull request: análise do código, vulnerabilidades conhecidas, testes e o ambiente completo no Docker Compose.
+O [CI](.github/workflows/ci.yml) roda a cada pull request: análise do código, vulnerabilidades conhecidas, testes com cobertura mínima de 80% e o ambiente completo no Docker Compose.
 
 ## Organização
 
