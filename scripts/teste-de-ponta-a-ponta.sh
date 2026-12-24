@@ -36,6 +36,10 @@ senha="senha-$RANDOM-$RANDOM"
 json /api/acesso/usuarios "{\"nome\":\"Ponta a ponta\",\"email\":\"$email\",\"senha\":\"$senha\"}" >/dev/null
 token=$(json /api/acesso/entrar "{\"email\":\"$email\",\"senha\":\"$senha\"}" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 autorizacao="Authorization: Bearer $token"
+if [[ -z "$token" ]]; then
+    echo "FALHA  não foi possível entrar em $gateway, e o resto do teste depende do login."
+    exit 1
+fi
 conferir "login libera a lista de vídeos" 200 "$(codigo "$gateway/api/videos" -H "$autorizacao")"
 
 k exec deploy/processador -- ffmpeg -v error -f lavfi -i testsrc2=size=320x240:rate=30:duration=3 \
