@@ -22,7 +22,7 @@ jobs:
         with: { go-version-file: go.mod }
       - name: go.mod atualizado
         run: go mod tidy -diff
-      - uses: golangci/golangci-lint-action@v10
+      - uses: golangci/golangci-lint-action@v10.0.0
         with: { version: v2.16.0 }
       - name: Vulnerabilidades conhecidas
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
