@@ -37,6 +37,8 @@ func main() {
 func montar(ctx context.Context, log *slog.Logger, cfg *config.Leitor) (servico.Partes, error) {
 	rabbitURL := cfg.Obrigatoria("RABBITMQ_URL")
 	armazenamentoCfg := armazenamento.LerConfig(cfg)
+	// Precisa ser exclusiva desta cópia, porque é esvaziada no início.
+	pasta := cfg.Obrigatoria("PASTA_DE_TRABALHO")
 	simultaneos := cfg.Numero("VIDEOS_SIMULTANEOS", 2)
 	// Somado às esperas, precisa ficar abaixo dos 30 minutos que o RabbitMQ aguarda pela
 	// confirmação de uma mensagem.
@@ -47,8 +49,7 @@ func montar(ctx context.Context, log *slog.Logger, cfg *config.Leitor) (servico.
 
 	videos, erroVideos := armazenamento.Abrir(armazenamentoCfg, "videos")
 	resultados, erroResultados := armazenamento.Abrir(armazenamentoCfg, "resultados")
-	pasta, erroPasta := prepararPasta()
-	if err := errors.Join(erroVideos, erroResultados, erroPasta); err != nil {
+	if err := errors.Join(erroVideos, erroResultados, limpar(pasta)); err != nil {
 		return servico.Partes{}, err
 	}
 
@@ -88,11 +89,14 @@ func montar(ctx context.Context, log *slog.Logger, cfg *config.Leitor) (servico.
 	}, nil
 }
 
-// prepararPasta devolve uma pasta temporária vazia, sem as sobras de uma queda anterior.
-func prepararPasta() (string, error) {
-	pasta := filepath.Join(os.TempDir(), "fiapx-processador")
-	if err := os.RemoveAll(pasta); err != nil {
-		return "", err
+// limpar apaga da pasta de trabalho as sobras de uma queda anterior.
+func limpar(pasta string) error {
+	sobras, err := os.ReadDir(pasta)
+	if err != nil {
+		return err
 	}
-	return pasta, os.Mkdir(pasta, 0o700)
+	for _, sobra := range sobras {
+		err = errors.Join(err, os.RemoveAll(filepath.Join(pasta, sobra.Name())))
+	}
+	return err
 }
