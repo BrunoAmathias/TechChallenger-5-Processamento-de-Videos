@@ -5,6 +5,7 @@
 #      ./scripts/kubernetes.sh remover  apaga tudo, inclusive os vídeos
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export MSYS_NO_PATHCONV=1 # impede o Git Bash, no Windows, de alterar os argumentos com barras
 
 servicos=(web acesso videos processador notificador)
 metrics_server=https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.0/components.yaml
@@ -60,13 +61,15 @@ fi
 kubectl apply -f deploy/kubernetes/namespace.yaml >/dev/null
 if ! k get secret fiapx >/dev/null 2>&1; then
     echo "Criando as senhas..."
-    valores=()
+    segredo='{"apiVersion":"v1","kind":"Secret","metadata":{"name":"fiapx"},"stringData":{'
+    separador=""
     for chave in token-chave postgres-senha acesso-banco-senha videos-banco-senha notificador-banco-senha \
         rabbitmq-senha armazenamento-chave armazenamento-segredo grafana-senha; do
-        valores+=("$chave=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')")
+        segredo+="$separador\"$chave\":\"$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')\""
+        separador=,
     done
     # Pela entrada padrão, para que as senhas não apareçam na lista de processos.
-    printf '%s\n' "${valores[@]}" | k create secret generic fiapx --from-env-file=/dev/stdin >/dev/null
+    echo "$segredo}}" | k create -f - >/dev/null
 fi
 
 echo "Instalando..."

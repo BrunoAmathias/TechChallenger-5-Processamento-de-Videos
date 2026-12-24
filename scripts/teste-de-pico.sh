@@ -16,35 +16,46 @@ if ((videos > 500)); then
 fi
 
 temporaria=$(mktemp -d)
-trap 'rm -rf "$temporaria"' EXIT
+trap 'cd / && rm -rf "$temporaria"' EXIT
+cd "$temporaria" # nomes relativos também funcionam no Git Bash, no Windows
 
 email="pico-$(date +%s)@exemplo.com"
 senha="senha-$RANDOM-$RANDOM"
-json() { curl -sf -H 'Content-Type: application/json' -d "$2" "$gateway$1"; }
+json() {
+    local caminho="$1" corpo="$2"
+    curl -sf -H 'Content-Type: application/json' -d "$corpo" "$gateway$caminho"
+}
 json /api/acesso/usuarios "{\"nome\":\"Teste de pico\",\"email\":\"$email\",\"senha\":\"$senha\"}" >/dev/null
 token=$(json /api/acesso/entrar "{\"email\":\"$email\",\"senha\":\"$senha\"}" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 
 # O vídeo é gerado pelo ffmpeg do processador, para não exigir o programa na máquina.
 k exec deploy/processador -- ffmpeg -v error -f lavfi -i testsrc2=size=1920x1080:rate=10:duration=60 \
-    -c:v mpeg4 -q:v 8 -f avi pipe:1 </dev/null >"$temporaria/video.avi"
+    -c:v mpeg4 -q:v 8 -f avi pipe:1 </dev/null >"video.avi"
 
 # Cada resposta vai para um arquivo, com o código HTTP no nome.
 enviar() {
     local n="$1" codigo
-    codigo=$(curl -s -o "$temporaria/resposta-$n" -w '%{http_code}' "$gateway/api/videos" \
-        -H "Authorization: Bearer $token" -F "video=@$temporaria/video.avi;filename=pico-$n.avi") || true
-    mv "$temporaria/resposta-$n" "$temporaria/$codigo-$n" 2>/dev/null || true
+    codigo=$(curl -s -o "resposta-$n" -w '%{http_code}' "$gateway/api/videos" \
+        -H "Authorization: Bearer $token" -F "video=@video.avi;filename=pico-$n.avi") || true
+    mv "resposta-$n" "$codigo-$n" 2>/dev/null || true
 }
 export -f enviar
-export temporaria gateway token
+export gateway token
 
 listar() { curl -sf "$gateway/api/videos?limite=500" -H "Authorization: Bearer $token" || true; }
 ids() { { grep -o '"id":"[^"]*"' || true; } | sort; }
-contar() { { grep -o "\"status\":\"$1\"" "$temporaria/lista" || true; } | wc -l | tr -d ' '; }
-copias() { k get deployment "$1" -o jsonpath='{.status.readyReplicas}'; }
+contar() {
+    local status="$1"
+    { grep -o "\"status\":\"$status\"" lista || true; } | wc -l | tr -d ' '
+}
+copias() {
+    local servico="$1"
+    k get deployment "$servico" -o jsonpath='{.status.readyReplicas}'
+}
 
 echo "Enviando $videos vídeos, $juntos por vez..."
 inicio=$SECONDS
+# shellcheck disable=SC2016 # quem expande o $1 é o bash de cada envio
 seq "$videos" | xargs -P "$juntos" -I{} bash -c 'enviar "$1"' _ {} &
 envio=$!
 
@@ -52,7 +63,7 @@ printf '\n%8s %9s %12s %11s %5s   %s\n' segundos "na fila" processando concluíd
 derrubado=""
 maximo=0
 while :; do
-    listar >"$temporaria/lista"
+    listar >lista
     concluidos=$(contar concluido)
     com_erro=$(contar erro)
     processadores=$(copias processador)
@@ -66,7 +77,7 @@ while :; do
         echo "         -> $derrubado derrubado de propósito"
     fi
     if ! kill -0 "$envio" 2>/dev/null; then
-        aceitos=$(find "$temporaria" -name '202-*' | wc -l | tr -d ' ')
+        aceitos=$(find . -name '202-*' | wc -l | tr -d ' ')
         ((concluidos + com_erro >= aceitos)) && break
     fi
     if ((SECONDS - inicio > limite_segundos)); then
@@ -77,9 +88,9 @@ while :; do
 done
 
 # Compara os identificadores, e não só as quantidades.
-find "$temporaria" -name '202-*' -exec cat {} + | ids >"$temporaria/aceitos"
-tr '{' '\n' <"$temporaria/lista" | sed -nE '/"status":"(concluido|erro)"/p' | ids >"$temporaria/finalizados"
-perdidos=$(comm -23 "$temporaria/aceitos" "$temporaria/finalizados" | wc -l | tr -d ' ')
+find . -name '202-*' -exec cat {} + | ids >aceitos
+tr '{' '\n' <lista | sed -nE '/"status":"(concluido|erro)"/p' | ids >finalizados
+perdidos=$(comm -23 aceitos finalizados | wc -l | tr -d ' ')
 
 echo
 echo "Enviados:              $videos"

@@ -63,7 +63,8 @@ head -c 64 "$temporaria/curto.avi" >"$temporaria/corrompido.avi" # só o cabeça
 
 enviar_video() {
     local arquivo="$1"
-    codigo "$gateway/api/videos" -H "Authorization: Bearer $token" -F "video=@$temporaria/$arquivo.avi"
+    # O nome relativo também funciona no Git Bash, no Windows.
+    (cd "$temporaria" && codigo "$gateway/api/videos" -H "Authorization: Bearer $token" -F "video=@$arquivo.avi")
 }
 listar() { curl -s "$gateway/api/videos" -H "Authorization: Bearer $token"; }
 contar() {
