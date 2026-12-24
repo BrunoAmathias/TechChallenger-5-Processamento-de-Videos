@@ -8,10 +8,12 @@ services:
     image: traefik:v3.8.3
     command:
       - --entrypoints.web.address=:80
+      # O padrão de 60 segundos interromperia envios em conexões lentas.
+      - --entrypoints.web.transport.respondingTimeouts.readTimeout=30m
       - --providers.file.filename=/etc/traefik/rotas.yml
       - --ping=true
     ports: ["${PORTA_GATEWAY:-8080}:80"]
-    volumes: ["./deploy/traefik/rotas.yml:/etc/traefik/rotas.yml:ro"]
+    volumes: ["../traefik/rotas.yml:/etc/traefik/rotas.yml:ro"]
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping", "--entrypoints.web.address=:80"]
       interval: 10s
@@ -24,7 +26,7 @@ services:
 
   acesso:
     <<: *servico
-    build: { context: ., target: servico, args: { SERVICO: acesso } }
+    build: { context: ../.., target: servico, args: { SERVICO: acesso } }
     environment:
       BANCO_URL: postgres://acesso:${ACESSO_BANCO_SENHA:?defina no .env}@postgres:5432/acesso?sslmode=disable
       TOKEN_CHAVE: ${TOKEN_CHAVE:?defina no .env}
@@ -34,16 +36,20 @@ services:
 
   web:
     <<: *servico
-    build: { context: ., target: servico, args: { SERVICO: web } }
+    build: { context: ../.., target: servico, args: { SERVICO: web } }
 
   videos:
     <<: *servico
-    build: { context: ., target: servico, args: { SERVICO: videos } }
+    build: { context: ../.., target: servico, args: { SERVICO: videos } }
     environment:
       BANCO_URL: postgres://videos:${VIDEOS_BANCO_SENHA:?defina no .env}@postgres:5432/videos?sslmode=disable
       REDIS_ENDERECO: redis:6379
       RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:?defina no .env}:${RABBITMQ_SENHA:?defina no .env}@rabbitmq:5672/
-      ARMAZENAMENTO_URL: http://armazenamento:8333
+      ARMAZENAMENTO_ENDERECO: armazenamento:8333
+      ARMAZENAMENTO_SEGURO: nao # o ambiente local não usa HTTPS
+      ARMAZENAMENTO_CHAVE: ${ARMAZENAMENTO_CHAVE:?defina no .env}
+      ARMAZENAMENTO_SEGREDO: ${ARMAZENAMENTO_SEGREDO:?defina no .env}
+      TAMANHO_MAXIMO_MB: ${TAMANHO_MAXIMO_MB:?defina no .env}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -52,7 +58,7 @@ services:
 
   processador:
     <<: *servico
-    build: { context: ., target: processador, args: { SERVICO: processador } }
+    build: { context: ../.., target: processador, args: { SERVICO: processador } }
     environment:
       RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:?defina no .env}:${RABBITMQ_SENHA:?defina no .env}@rabbitmq:5672/
       ARMAZENAMENTO_URL: http://armazenamento:8333
@@ -62,7 +68,7 @@ services:
 
   notificador:
     <<: *servico
-    build: { context: ., target: servico, args: { SERVICO: notificador } }
+    build: { context: ../.., target: servico, args: { SERVICO: notificador } }
     environment:
       BANCO_URL: postgres://notificador:${NOTIFICADOR_BANCO_SENHA:?defina no .env}@postgres:5432/notificador?sslmode=disable
       RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:?defina no .env}:${RABBITMQ_SENHA:?defina no .env}@rabbitmq:5672/
@@ -79,7 +85,7 @@ services:
       NOTIFICADOR_BANCO_SENHA: ${NOTIFICADOR_BANCO_SENHA:?defina no .env}
     volumes:
       - dados-postgres:/var/lib/postgresql
-      - ./deploy/postgres:/docker-entrypoint-initdb.d:ro
+      - ../postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # Via TCP: durante a criação dos bancos, o PostgreSQL só responde pelo socket local.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
@@ -123,8 +129,8 @@ services:
       RABBITMQ_USUARIO: ${RABBITMQ_USUARIO:?defina no .env}
       RABBITMQ_SENHA: ${RABBITMQ_SENHA:?defina no .env}
     volumes:
-      - ./deploy/rabbitmq/criar-filas.sh:/criar-filas.sh:ro
-      - ./deploy/rabbitmq/definitions.json:/definitions.json:ro
+      - ../rabbitmq/criar-filas.sh:/criar-filas.sh:ro
+      - ../rabbitmq/definitions.json:/definitions.json:ro
     depends_on:
       rabbitmq: { condition: service_healthy }
 
