@@ -117,6 +117,7 @@ A garantia vale para todo vídeo confirmado ao usuário com o código 202: ele t
 | Armazenamento fora do ar durante o trabalho | O pedido volta para a fila sem gastar tentativa, com espera de até um minuto entre elas |
 | Falha que se repete | Após três novas tentativas, o pedido vai para `processador.falhas` e o vídeo recebe o status `erro` |
 | Arquivo inválido | O erro é definitivo: o vídeo vai direto para `erro`, sem novas tentativas |
+| Servidor de e-mail fora do ar | O aviso volta para a fila e é enviado quando o servidor voltar |
 | Vídeo que não termina | Após 15 minutos de extração, o vídeo recebe o status `erro` |
 | Processador encerrado de propósito | Ele para de receber pedidos e tem 45 segundos para terminar os atuais. Os que sobrarem voltam para a fila |
 | O mesmo evento chega duas vezes | O consumidor identifica o vídeo e não repete o resultado nem o e-mail |

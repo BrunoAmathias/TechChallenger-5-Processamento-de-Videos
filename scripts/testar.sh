@@ -24,7 +24,7 @@ trap limpar EXIT
 
 # Os testes de integração usam serviços reais e descartáveis.
 echo "Iniciando os serviços de teste..."
-compose --progress quiet up -d --wait postgres redis rabbitmq armazenamento
+compose --progress quiet up -d --wait postgres redis rabbitmq armazenamento email
 compose --progress quiet run --rm --no-deps filas
 valor() {
     local nome="$1"
@@ -36,6 +36,8 @@ export TESTE_RABBITMQ_URL="amqp://$(valor RABBITMQ_USUARIO):$(valor RABBITMQ_SEN
 export TESTE_ARMAZENAMENTO_ENDERECO="$(compose port armazenamento 8333)"
 export TESTE_ARMAZENAMENTO_CHAVE="$(valor ARMAZENAMENTO_CHAVE)"
 export TESTE_ARMAZENAMENTO_SEGREDO="$(valor ARMAZENAMENTO_SEGREDO)"
+export TESTE_SMTP_SERVIDOR="$(compose port email 1025)"
+export TESTE_EMAIL_API="http://$(compose port email 8025)"
 
 go test -race -coverpkg=./... -coverprofile="$perfil" ./...
 

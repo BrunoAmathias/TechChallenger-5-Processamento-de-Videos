@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strings"
 	"uuid"
 
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/mensageria"
@@ -17,6 +18,7 @@ type resultado struct {
 	ChaveResultado string `json:"chave_resultado"`
 	Imagens        int    `json:"imagens"`
 	Motivo         string `json:"motivo"`
+	Orientacao     string `json:"orientacao"`
 }
 
 var statusDoEvento = map[string]dominio.Status{
@@ -53,7 +55,7 @@ func ler(tipo string, corpo []byte) (dominio.Andamento, error) {
 	}
 	andamento := dominio.Andamento{
 		VideoID: id, Status: statusDoEvento[tipo],
-		ChaveResultado: evento.ChaveResultado, Imagens: evento.Imagens, MotivoErro: evento.Motivo,
+		ChaveResultado: evento.ChaveResultado, Imagens: evento.Imagens, MotivoErro: strings.TrimSpace(evento.Motivo + " " + evento.Orientacao),
 	}
 	return andamento, andamento.Validar()
 }

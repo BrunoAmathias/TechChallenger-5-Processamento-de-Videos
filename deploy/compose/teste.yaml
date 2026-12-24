@@ -16,6 +16,9 @@ services:
   armazenamento:
     extends: { file: deploy/compose/ambiente.yaml, service: armazenamento }
     ports: ["127.0.0.1::8333"]
+  email:
+    extends: { file: deploy/compose/ambiente.yaml, service: email }
+    ports: !override ["127.0.0.1::1025", "127.0.0.1::8025"]
 
 volumes:
   dados-postgres:

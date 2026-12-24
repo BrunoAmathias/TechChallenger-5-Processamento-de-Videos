@@ -80,9 +80,27 @@ services:
     environment:
       BANCO_URL: postgres://notificador:${NOTIFICADOR_BANCO_SENHA:?defina no .env}@postgres:5432/notificador?sslmode=disable
       RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:?defina no .env}:${RABBITMQ_SENHA:?defina no .env}@rabbitmq:5672/
+      SMTP_SERVIDOR: ${SMTP_SERVIDOR:?defina no .env}
+      SMTP_USUARIO: ${SMTP_USUARIO:-}
+      SMTP_SENHA: ${SMTP_SENHA:-}
+      SMTP_SEGURO: ${SMTP_SEGURO:?defina no .env}
+      EMAIL_REMETENTE: ${EMAIL_REMETENTE:?defina no .env}
+      ENDERECO_APLICACAO: http://localhost:${PORTA_GATEWAY:-8080}
     depends_on:
       postgres: { condition: service_healthy }
+      email: { condition: service_healthy }
       filas: { condition: service_completed_successfully }
+
+  # Caixa de e-mail de teste: recebe tudo e não entrega nada para fora.
+  email:
+    image: axllent/mailpit:v1.35.1
+    environment: { MP_DISABLE_VERSION_CHECK: "true" }
+    ports: ["127.0.0.1:8025:8025"]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      retries: 12
+    restart: unless-stopped
 
   postgres:
     image: postgres:18.7-alpine

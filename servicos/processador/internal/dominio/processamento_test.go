@@ -6,14 +6,14 @@ import (
 	"testing"
 )
 
-func TestMotivoDefinitivo(t *testing.T) {
+func TestExplicarDefinitiva(t *testing.T) {
 	for _, falha := range []error{ErrVideoIlegivel, ErrTempoEsgotado, ErrVideoNaoExiste} {
-		if motivo, definitivo := MotivoDefinitivo(fmt.Errorf("contexto: %w", falha)); !definitivo || motivo == "" {
-			t.Errorf("%v deveria ser definitiva e ter motivo", falha)
+		if explicacao, definitivo := ExplicarDefinitiva(fmt.Errorf("contexto: %w", falha)); !definitivo || explicacao.Motivo == "" || explicacao.Orientacao == "" {
+			t.Errorf("%v deveria ser definitiva e ter explicação", falha)
 		}
 	}
 	for _, falha := range []error{nil, errors.New("disco cheio")} {
-		if _, definitivo := MotivoDefinitivo(falha); definitivo {
+		if _, definitivo := ExplicarDefinitiva(falha); definitivo {
 			t.Errorf("%v não deveria ser definitiva", falha)
 		}
 	}

@@ -94,8 +94,8 @@ func (e *eventosFalsos) Concluido(_ context.Context, _ dominio.Pedido, r dominio
 	return nil
 }
 
-func (e *eventosFalsos) Falhou(_ context.Context, _ dominio.Pedido, motivo string) error {
-	e.publicados = append(e.publicados, "falhou:"+motivo)
+func (e *eventosFalsos) Falhou(_ context.Context, _ dominio.Pedido, explicacao dominio.Explicacao) error {
+	e.publicados = append(e.publicados, "falhou:"+explicacao.Motivo)
 	return nil
 }
 
@@ -157,14 +157,14 @@ func TestPedidoRepetidoNaoProcessaDeNovo(t *testing.T) {
 }
 
 func TestFalhaDefinitivaEInformadaSemRepetir(t *testing.T) {
-	ilegivel, _ := dominio.MotivoDefinitivo(dominio.ErrVideoIlegivel)
-	demorado, _ := dominio.MotivoDefinitivo(dominio.ErrTempoEsgotado)
+	ilegivel, _ := dominio.ExplicarDefinitiva(dominio.ErrVideoIlegivel)
+	demorado, _ := dominio.ExplicarDefinitiva(dominio.ErrTempoEsgotado)
 
 	p, _, eventos := novo(t, func(context.Context, string, string) ([]string, error) { return nil, dominio.ErrVideoIlegivel })
 	if err := p.Processar(t.Context(), pedido); err != nil {
 		t.Errorf("não deveria repetir: %v", err)
 	}
-	conferirEventos(t, eventos, "processando", "falhou:"+ilegivel)
+	conferirEventos(t, eventos, "processando", "falhou:"+ilegivel.Motivo)
 
 	p, _, eventos = novo(t, func(ctx context.Context, _, _ string) ([]string, error) {
 		<-ctx.Done()
@@ -174,7 +174,7 @@ func TestFalhaDefinitivaEInformadaSemRepetir(t *testing.T) {
 	if err := p.Processar(t.Context(), pedido); err != nil {
 		t.Errorf("não deveria repetir: %v", err)
 	}
-	conferirEventos(t, eventos, "processando", "falhou:"+demorado)
+	conferirEventos(t, eventos, "processando", "falhou:"+demorado.Motivo)
 }
 
 func TestFalhaPassageiraDevolveOPedido(t *testing.T) {
@@ -208,7 +208,7 @@ func TestDesistir(t *testing.T) {
 	if err := p.Desistir(t.Context(), pedido); err != nil {
 		t.Fatal(err)
 	}
-	conferirEventos(t, eventos, "falhou:"+dominio.MotivoTentativasEsgotadas)
+	conferirEventos(t, eventos, "falhou:"+dominio.TentativasEsgotadas.Motivo)
 
 	// O .zip ficou pronto, mas o aviso falhou em todas as tentativas.
 	p, _, eventos = novo(t, duasImagens)

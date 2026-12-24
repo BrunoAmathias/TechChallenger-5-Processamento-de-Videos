@@ -36,7 +36,7 @@ type Extrator interface {
 type Eventos interface {
 	Processando(ctx context.Context, pedido dominio.Pedido) error
 	Concluido(ctx context.Context, pedido dominio.Pedido, resultado dominio.Resultado) error
-	Falhou(ctx context.Context, pedido dominio.Pedido, motivo string) error
+	Falhou(ctx context.Context, pedido dominio.Pedido, explicacao dominio.Explicacao) error
 }
 
 // Processador transforma um vídeo em um .zip com as imagens dele.
@@ -65,9 +65,9 @@ func (p *Processador) Processar(ctx context.Context, pedido dominio.Pedido) erro
 	log.Info("processamento iniciado")
 
 	resultado, err := p.gerar(ctx, pedido)
-	if motivo, definitivo := dominio.MotivoDefinitivo(err); definitivo {
+	if explicacao, definitivo := dominio.ExplicarDefinitiva(err); definitivo {
 		log.Warn("vídeo com falha definitiva", "erro", err)
-		return p.Eventos.Falhou(ctx, pedido, motivo)
+		return p.Eventos.Falhou(ctx, pedido, explicacao)
 	}
 	if err != nil {
 		return err
@@ -84,7 +84,7 @@ func (p *Processador) Desistir(ctx context.Context, pedido dominio.Pedido) error
 		return err
 	}
 	p.Log.Error("tentativas esgotadas", "video_id", pedido.VideoID)
-	return p.Eventos.Falhou(ctx, pedido, dominio.MotivoTentativasEsgotadas)
+	return p.Eventos.Falhou(ctx, pedido, dominio.TentativasEsgotadas)
 }
 
 func (p *Processador) concluirSePronto(ctx context.Context, pedido dominio.Pedido) (bool, error) {

@@ -28,8 +28,8 @@ func TestAoReceberTraduzOsEventosDoProcessador(t *testing.T) {
 			dominio.Andamento{VideoID: video, Status: dominio.Concluido, ChaveResultado: "a/b.zip", Imagens: 3},
 		},
 		"video.falhou": {
-			`{"video_id":"` + id + `","usuario_email":"a@x.com","motivo":"corrompido"}`,
-			dominio.Andamento{VideoID: video, Status: dominio.Erro, MotivoErro: "corrompido"},
+			`{"video_id":"` + id + `","usuario_email":"a@x.com","motivo":"Corrompido.","orientacao":"Envie de novo."}`,
+			dominio.Andamento{VideoID: video, Status: dominio.Erro, MotivoErro: "Corrompido. Envie de novo."},
 		},
 	}
 	for tipo, caso := range casos {
