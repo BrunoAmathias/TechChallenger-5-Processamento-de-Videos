@@ -7,21 +7,30 @@ cd "$(dirname "$0")/.."
 
 minimo=80
 perfil=$(mktemp)
-postgres=""
+compose() {
+    docker compose --env-file .env.example --project-directory . -f deploy/compose/teste.yaml "$@"
+}
+
 limpar() {
     rm -f "$perfil"
-    if [[ -n "$postgres" ]]; then docker rm -fv "$postgres" >/dev/null; fi
+    compose down -v --timeout 1 >/dev/null 2>&1
 }
 trap limpar EXIT
 
-# Os testes de integração usam um PostgreSQL descartável, na versão do ambiente.
-if [[ -z "${TESTE_POSTGRES_URL:-}" ]]; then
-    imagem=$(sed -n 's/^ *image: \(postgres:.*\)$/\1/p' deploy/compose/ambiente.yaml)
-    postgres=$(docker run -d -e POSTGRES_PASSWORD=teste -p 127.0.0.1::5432 "$imagem")
-    porta=$(docker port "$postgres" 5432/tcp | cut -d: -f2)
-    until docker exec "$postgres" pg_isready -q -h 127.0.0.1 -U postgres; do sleep 0.5; done
-    export TESTE_POSTGRES_URL="postgres://postgres:teste@127.0.0.1:$porta/postgres?sslmode=disable"
-fi
+# Os testes de integração usam serviços reais e descartáveis.
+echo "Iniciando os serviços de teste..."
+compose --progress quiet up -d --wait postgres redis rabbitmq armazenamento
+compose --progress quiet run --rm --no-deps filas
+valor() {
+    local nome="$1"
+    sed -n "s/^$nome=//p" .env.example
+}
+export TESTE_POSTGRES_URL="postgres://postgres:$(valor POSTGRES_SENHA)@$(compose port postgres 5432)/postgres?sslmode=disable"
+export TESTE_REDIS_ENDERECO="$(compose port redis 6379)"
+export TESTE_RABBITMQ_URL="amqp://$(valor RABBITMQ_USUARIO):$(valor RABBITMQ_SENHA)@$(compose port rabbitmq 5672)/"
+export TESTE_ARMAZENAMENTO_ENDERECO="$(compose port armazenamento 8333)"
+export TESTE_ARMAZENAMENTO_CHAVE="$(valor ARMAZENAMENTO_CHAVE)"
+export TESTE_ARMAZENAMENTO_SEGREDO="$(valor ARMAZENAMENTO_SEGREDO)"
 
 go test -race -coverpkg=./... -coverprofile="$perfil" ./...
 

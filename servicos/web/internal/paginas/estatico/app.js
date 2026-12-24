@@ -1,35 +1,10 @@
+import { chamar, ErroDaAPI } from "./chamadas.js";
+import { abrirVideos, fecharVideos } from "./videos.js";
+
 const $ = (seletor) => document.querySelector(seletor);
 
 const formularios = { entrar: $("#form-entrar"), cadastrar: $("#form-cadastrar") };
 const titulos = { entrar: "Entrar", cadastrar: "Criar conta" };
-
-class ErroDaAPI extends Error {
-  constructor({ codigo, mensagem, campos = {} }) {
-    super(mensagem);
-    this.codigo = codigo;
-    this.campos = campos;
-  }
-}
-
-async function chamar(metodo, caminho, dados) {
-  let resposta;
-  try {
-    resposta = await fetch(caminho, {
-      method: metodo,
-      headers: dados ? { "Content-Type": "application/json" } : {},
-      body: dados ? JSON.stringify(dados) : undefined,
-    });
-  } catch {
-    throw new ErroDaAPI({ codigo: "sem_conexao", mensagem: "Sem conexão com o servidor. Tente de novo." });
-  }
-  if (resposta.ok) return resposta.status === 204 ? null : resposta.json();
-
-  const corpo = await resposta.json().catch(() => null);
-  throw new ErroDaAPI(corpo?.erro ?? {
-    codigo: "indisponivel",
-    mensagem: "O serviço está indisponível. Tente de novo em instantes.",
-  });
-}
 
 function avisar(mensagem) {
   $("#aviso").textContent = mensagem;
@@ -46,6 +21,7 @@ function mostrarErrosDosCampos(formulario, campos) {
 }
 
 function mostrarAcesso(modo) {
+  fecharVideos();
   $("#tela-videos").hidden = true;
   $("#sessao").hidden = true;
   $("#tela-acesso").hidden = false;
@@ -60,6 +36,10 @@ function mostrarVideos(usuario) {
   $("#nome-usuario").textContent = usuario.nome;
   $("#sessao").hidden = false;
   $("#tela-videos").hidden = false;
+  abrirVideos(() => {
+    mostrarAcesso("entrar");
+    avisar("Sua sessão terminou. Entre de novo para continuar.");
+  });
 }
 
 async function entrar({ email, senha }) {

@@ -112,6 +112,7 @@ A garantia vale para todo vídeo confirmado ao usuário com o código 202: ele t
 |---|---|
 | Pico de envios | Os pedidos esperam na fila, gravada em disco, e mais cópias do processador podem ser iniciadas |
 | RabbitMQ fora do ar durante o envio | O evento fica no banco de vídeos e é publicado quando a fila voltar |
+| Redis fora do ar | O envio continua, e a lista é lida direto do banco |
 | Processador cai no meio do trabalho | O pedido não foi confirmado, então volta para a fila |
 | Falha que se repete | Após o limite de entregas, o pedido vai para `processador.falhas` e o vídeo recebe o status `erro` |
 | Arquivo inválido | O erro é definitivo: o vídeo vai direto para `erro`, sem novas tentativas |

@@ -11,8 +11,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/ambienteteste"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/banco"
-	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/bancoteste"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/acesso/internal/aplicacao"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/acesso/internal/infra/postgres"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/acesso/internal/infra/seguranca"
@@ -29,7 +29,7 @@ type cliente struct {
 // novoCliente monta o serviço completo, com banco real.
 func novoCliente(t *testing.T) cliente {
 	t.Helper()
-	conexoes, err := banco.Abrir(t.Context(), bancoteste.URL(t), migracoes.Arquivos)
+	conexoes, err := banco.Abrir(t.Context(), ambienteteste.Postgres(t), migracoes.Arquivos)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,4 +8,5 @@
 
 **Consequências.**
 - O código depende só da API S3, então trocar para o Amazon S3 é uma mudança de configuração.
+- O arquivo é gravado antes do registro no banco. Se o serviço cair entre os dois passos, sobra um arquivo sem dono, mas nunca um vídeo confirmado sem arquivo.
 - Os arquivos não são públicos. O download passa pelo serviço de vídeos, que confere o dono.

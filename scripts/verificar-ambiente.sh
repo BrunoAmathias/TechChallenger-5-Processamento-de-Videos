@@ -38,10 +38,36 @@ senha="senha-$RANDOM-$RANDOM"
 enviar_json /api/acesso/usuarios "{\"nome\":\"Verificação\",\"email\":\"$email\",\"senha\":\"$senha\"}" >/dev/null
 token=$(enviar_json /api/acesso/entrar "{\"email\":\"$email\",\"senha\":\"$senha\"}" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 
-conferir "videos recusa chamada sem token" 401 "$(codigo "$gateway/api/videos/saude/pronto")"
-conferir "videos recusa token adulterado" 401 "$(codigo "$gateway/api/videos/saude/pronto" -H "Authorization: Bearer ${token}x")"
-conferir "videos recusa identidade forjada" 401 "$(codigo "$gateway/api/videos/saude/pronto" -H 'X-Usuario-Id: 1')"
-conferir "videos aceita o token do login" 200 "$(codigo "$gateway/api/videos/saude/pronto" -H "Authorization: Bearer $token")"
+conferir "videos recusa chamada sem token" 401 "$(codigo "$gateway/api/videos")"
+conferir "videos recusa token adulterado" 401 "$(codigo "$gateway/api/videos" -H "Authorization: Bearer ${token}x")"
+conferir "videos recusa identidade forjada" 401 "$(codigo "$gateway/api/videos" -H 'X-Usuario-Id: 1')"
+conferir "videos aceita o token do login" 200 "$(codigo "$gateway/api/videos" -H "Authorization: Bearer $token")"
+# Um arquivo pequeno com a assinatura de um MP4 basta para o envio.
+video=$(mktemp --suffix .mp4)
+trap 'rm -f "$video"' EXIT
+printf '\0\0\0\040ftypisom verificação' >"$video"
+enviar_video() { codigo "$gateway/api/videos" -H "Authorization: Bearer $token" -F "video=@$video"; }
+pendentes() {
+    docker compose exec -T postgres psql -U postgres -d videos -tAc 'select count(*) from eventos_a_publicar' | tr -d '\r'
+}
+esperar_publicacao() {
+    for _ in $(seq 30); do
+        [[ "$(pendentes)" == 0 ]] && break
+        sleep 1
+    done
+    pendentes
+}
+
+conferir "envio de vídeo aceito" 202 "$(enviar_video)"
+conferir "vídeo aparece na lista do usuário" 1 \
+    "$(curl -s "$gateway/api/videos" -H "Authorization: Bearer $token" | grep -o '"status":"na_fila"' | wc -l | tr -d ' ')"
+conferir "pedido publicado na fila" 0 "$(esperar_publicacao)"
+docker compose stop rabbitmq redis >/dev/null 2>&1
+conferir "envio aceito com fila e cache fora do ar" 202 "$(enviar_video)"
+conferir "pedido guardado enquanto a fila não volta" 1 "$(pendentes)"
+docker compose start rabbitmq redis >/dev/null 2>&1
+conferir "pedido publicado quando a fila volta" 0 "$(esperar_publicacao)"
+
 conferir "rota interna do acesso não é pública" 404 "$(codigo "$gateway/api/acesso/interno/verificar" -H "Authorization: Bearer $token")"
 
 for servico in web acesso videos processador notificador; do

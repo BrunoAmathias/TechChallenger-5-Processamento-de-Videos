@@ -7,6 +7,8 @@
   --destaque: #c8104a;
   --erro: #b3180f;
   --fundo-erro: #fdeceb;
+  --andamento: #1d56c4;
+  --sucesso: #12703a;
   color-scheme: light dark;
 }
 
@@ -19,6 +21,8 @@
     --borda: #444753;
     --erro: #ff9b93;
     --fundo-erro: #3a1917;
+    --andamento: #8fb4ff;
+    --sucesso: #6fd49a;
   }
 }
 
@@ -94,7 +98,41 @@ button[type="submit"] { width: 100%; margin-top: 24px; }
 .erro { color: var(--erro); }
 .erro:empty { display: none; }
 .aviso { margin: 0 0 8px; padding: 12px; border-radius: 8px; background: var(--fundo-erro); color: var(--erro); }
-.vazio { padding: 48px 24px; border: 1px dashed var(--borda); border-radius: 12px; text-align: center; color: var(--suave); }
+.vazio { margin: 24px 0 0; padding: 48px 24px; border: 1px dashed var(--borda); border-radius: 12px; text-align: center; color: var(--suave); }
+
+.area-envio { padding: 32px 24px; border: 2px dashed var(--borda); border-radius: 12px; background: var(--superficie); text-align: center; }
+.area-envio p { margin: 0 0 4px; }
+.area-envio button { margin-top: 16px; }
+.area-envio.arrastando { border-color: var(--destaque); }
+
+.lista { margin: 24px 0 0; padding: 0; list-style: none; }
+.lista:empty { display: none; }
+.lista li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--borda);
+  background: var(--superficie);
+}
+.lista li + li { border-top: 0; }
+.lista li:first-child { border-radius: 12px 12px 0 0; }
+.lista li:last-child { border-radius: 0 0 12px 12px; }
+.lista li:only-child { border-radius: 12px; }
+.item-texto { flex: 1 1 240px; min-width: 0; }
+.item-nome { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.item-detalhe { color: var(--suave); font-size: 14px; }
+.item-detalhe.falha { color: var(--erro); }
+progress { width: 160px; accent-color: var(--destaque); }
+
+.status { padding: 3px 12px; border: 1px solid currentColor; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.status-na_fila { color: var(--suave); }
+.status-processando { color: var(--andamento); }
+.status-concluido { color: var(--sucesso); }
+.status-erro { color: var(--erro); }
+.mais { text-align: center; }
 
 @media (max-width: 480px) {
   main { padding: 24px 16px; }

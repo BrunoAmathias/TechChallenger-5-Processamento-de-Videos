@@ -5,12 +5,12 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/ambienteteste"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/banco"
-	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/bancoteste"
 )
 
 func TestAbrirAplicaCadaMigracaoUmaVezMesmoComVariasCopias(t *testing.T) {
-	url := bancoteste.URL(t)
+	url := ambienteteste.Postgres(t)
 	migracoes := fstest.MapFS{
 		"0001.sql": {Data: []byte("CREATE TABLE itens (id int)")},
 		"0002.sql": {Data: []byte("INSERT INTO itens VALUES (1)")},
@@ -44,7 +44,7 @@ func TestAbrirAplicaCadaMigracaoUmaVezMesmoComVariasCopias(t *testing.T) {
 }
 
 func TestAbrirDesfazTudoQuandoUmaMigracaoFalha(t *testing.T) {
-	url := bancoteste.URL(t)
+	url := ambienteteste.Postgres(t)
 	_, err := banco.Abrir(t.Context(), url, fstest.MapFS{
 		"0001.sql": {Data: []byte("CREATE TABLE itens (id int)")},
 		"0002.sql": {Data: []byte("SQL INVÁLIDO")},

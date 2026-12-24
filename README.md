@@ -8,13 +8,13 @@ O usuário envia vídeos, acompanha o status e baixa um `.zip` com as imagens ex
 |---|---|---|
 | 1 | Arquitetura, ambiente local e CI | Pronta para validação |
 | 2 | Cadastro e login | Pronta para validação |
-| 3 | Envio de vídeos e lista de status | A fazer |
+| 3 | Envio de vídeos e lista de status | Pronta para validação |
 | 4 | Processamento em paralelo e download | A fazer |
 | 5 | E-mail em caso de erro | A fazer |
 | 6 | Kubernetes, monitoramento e teste de pico | A fazer |
 | 7 | Deploy automático e documentação final | A fazer |
 
-Já é possível criar uma conta e entrar. O envio de vídeos chega na Fase 3.
+Já é possível criar uma conta, enviar vários vídeos de uma vez e vê-los na lista. Até a Fase 4, que traz o processamento, eles permanecem como "Na fila".
 
 ## Como executar
 
@@ -47,7 +47,7 @@ Com o Go instalado, na versão indicada em `go.mod`, e o Docker em execução:
 ./scripts/testar.sh
 ```
 
-O script inicia um PostgreSQL descartável para os testes de integração. Com `go test ./...`, eles são pulados.
+O script inicia PostgreSQL, Redis, RabbitMQ e armazenamento descartáveis para os testes de integração. Com `go test ./...`, eles são pulados.
 
 O [CI](.github/workflows/ci.yml) roda a cada pull request: análise do código, vulnerabilidades conhecidas, testes com cobertura mínima de 80% e o ambiente completo no Docker Compose.
 
@@ -70,4 +70,4 @@ docs/                  arquitetura e decisões
 - [Arquitetura](docs/arquitetura.md)
 - [Decisões de arquitetura](docs/adr/)
 - [API](docs/api.md)
-- Scripts de criação de recursos: [bancos](deploy/postgres/01-criar-bancos.sh), [tabelas do acesso](servicos/acesso/migracoes/) e [filas](deploy/rabbitmq/definitions.json)
+- Scripts de criação de recursos: [bancos](deploy/postgres/01-criar-bancos.sh), [tabelas do acesso](servicos/acesso/migracoes/), [tabelas de vídeos](servicos/videos/migracoes/) e [filas](deploy/rabbitmq/definitions.json)

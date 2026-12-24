@@ -1,5 +1,6 @@
-// Package bancoteste cria bancos PostgreSQL descartáveis para os testes de integração.
-package bancoteste
+// Package ambienteteste dá aos testes de integração acesso a serviços reais e
+// descartáveis. O script testar.sh inicia os serviços e define as variáveis.
+package ambienteteste
 
 import (
 	"context"
@@ -12,20 +13,23 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Variavel indica o servidor PostgreSQL usado nos testes. O script testar.sh a define.
-const Variavel = "TESTE_POSTGRES_URL"
-
-// URL cria um banco vazio, removido ao fim do teste, e devolve seu endereço.
-// Sem um servidor configurado, o teste é pulado.
-func URL(t *testing.T) string {
+// Variavel devolve o valor de uma variável do ambiente de teste. Sem ela, o teste é pulado.
+func Variavel(t *testing.T, nome string) string {
 	t.Helper()
-	servidor := os.Getenv(Variavel)
-	if servidor == "" {
-		t.Skipf("teste de integração: use ./scripts/testar.sh ou defina %s", Variavel)
+	valor := os.Getenv(nome)
+	if valor == "" {
+		t.Skipf("teste de integração: use ./scripts/testar.sh ou defina %s", nome)
 	}
+	return valor
+}
+
+// Postgres cria um banco vazio, removido ao fim do teste, e devolve seu endereço.
+func Postgres(t *testing.T) string {
+	t.Helper()
+	servidor := Variavel(t, "TESTE_POSTGRES_URL")
 	endereco, err := url.Parse(servidor)
 	if err != nil {
-		t.Fatalf("%s inválida: %v", Variavel, err)
+		t.Fatalf("TESTE_POSTGRES_URL inválida: %v", err)
 	}
 
 	nome := "teste_" + strings.ToLower(rand.Text())

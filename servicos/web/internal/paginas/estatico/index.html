@@ -49,7 +49,21 @@
 
     <section id="tela-videos" hidden>
       <h1>Seus vídeos</h1>
-      <p class="vazio">Você ainda não enviou nenhum vídeo.</p>
+
+      <div id="area-envio" class="area-envio">
+        <p><strong>Arraste seus vídeos para cá</strong></p>
+        <p id="regras-envio" class="dica">mp4, mov, avi, mkv, webm, wmv ou flv</p>
+        <button id="escolher" type="button">Escolher arquivos</button>
+        <input id="arquivos" type="file" multiple hidden aria-hidden="true"
+               accept=".mp4,.mov,.avi,.mkv,.webm,.wmv,.flv">
+      </div>
+
+      <ul id="envios" class="lista" aria-label="Envios em andamento"></ul>
+
+      <p id="aviso-lista" class="aviso" role="alert" hidden></p>
+      <p id="sem-videos" class="vazio" hidden>Você ainda não enviou nenhum vídeo.</p>
+      <ul id="videos" class="lista" aria-label="Vídeos enviados"></ul>
+      <p class="mais"><button id="mostrar-mais" type="button" class="link" hidden>Mostrar mais</button></p>
     </section>
   </main>
 </body>

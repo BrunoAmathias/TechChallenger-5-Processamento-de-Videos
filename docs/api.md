@@ -1,6 +1,6 @@
 # API
 
-Todas as rotas ficam atrás do gateway, em `http://localhost:8080` no ambiente local. Os corpos são JSON.
+Todas as rotas ficam atrás do gateway, em `http://localhost:8080` no ambiente local. Os corpos são JSON, exceto no envio de vídeo.
 
 ## Acesso
 
@@ -12,6 +12,17 @@ Todas as rotas ficam atrás do gateway, em `http://localhost:8080` no ambiente l
 | `GET /api/acesso/eu` | | 200, dados do usuário | 401 `nao_autenticado` |
 
 As rotas em `/api/videos` exigem o token, pelo cookie ou pelo cabeçalho `Authorization: Bearer <token>`. Sem ele, a resposta é 401 `nao_autenticado`.
+
+## Vídeos
+
+| Rota | Entrada | Sucesso | Erros |
+|---|---|---|---|
+| `POST /api/videos` | Formulário `multipart/form-data` com um arquivo no campo `video` | 202, dados do vídeo com status `na_fila` | 400 `arquivo_ausente`, 413 `arquivo_grande`, 415 `formato_nao_suportado`, 422 `arquivo_vazio` |
+| `GET /api/videos?limite=50` | `limite` opcional, de 1 a 500 | 200, `videos`, do mais novo para o mais antigo, e `tamanho_maximo` em bytes | 400 `limite_invalido` |
+
+São aceitos mp4, mov, avi, mkv, webm, wmv e flv, conferidos pela extensão e pelo início do conteúdo. O limite é de 500 MB por arquivo e pode ser mudado com `TAMANHO_MAXIMO_MB` no `.env`. Para enviar vários vídeos, faça uma chamada para cada um.
+
+Cada usuário só vê os próprios vídeos. O status é `na_fila`, `processando`, `concluido` ou `erro`. No último caso, `motivo_erro` traz a explicação.
 
 ## Formato dos erros
 
@@ -39,4 +50,8 @@ curl -H 'Content-Type: application/json' \
 curl -H 'Content-Type: application/json' \
   -d '{"email":"ana@exemplo.com","senha":"senha-da-ana"}' \
   http://localhost:8080/api/acesso/entrar
+
+curl -H 'Authorization: Bearer <token>' -F 'video=@praia.mp4' http://localhost:8080/api/videos
+
+curl -H 'Authorization: Bearer <token>' http://localhost:8080/api/videos
 ```

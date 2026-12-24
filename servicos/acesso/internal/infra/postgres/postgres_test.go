@@ -8,15 +8,15 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/ambienteteste"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/banco"
-	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/bancoteste"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/acesso/internal/dominio"
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/servicos/acesso/migracoes"
 )
 
 func abrir(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	conexoes, err := banco.Abrir(t.Context(), bancoteste.URL(t), migracoes.Arquivos)
+	conexoes, err := banco.Abrir(t.Context(), ambienteteste.Postgres(t), migracoes.Arquivos)
 	if err != nil {
 		t.Fatal(err)
 	}
