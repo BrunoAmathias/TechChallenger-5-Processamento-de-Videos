@@ -1,0 +1,30 @@
+{
+  "vhosts": [{ "name": "/" }],
+  "exchanges": [
+    { "name": "fiapx.videos", "vhost": "/", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+    { "name": "fiapx.falhas", "vhost": "/", "type": "fanout", "durable": true, "auto_delete": false, "internal": false, "arguments": {} }
+  ],
+  "queues": [
+    {
+      "name": "processador.pedidos", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 3,
+        "x-dead-letter-exchange": "fiapx.falhas",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish"
+      }
+    },
+    { "name": "processador.falhas", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum" } },
+    { "name": "videos.resultados", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum" } },
+    { "name": "notificador.falhas", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum" } }
+  ],
+  "bindings": [
+    { "source": "fiapx.videos", "vhost": "/", "destination": "processador.pedidos", "destination_type": "queue", "routing_key": "video.enviado", "arguments": {} },
+    { "source": "fiapx.videos", "vhost": "/", "destination": "videos.resultados", "destination_type": "queue", "routing_key": "video.processando", "arguments": {} },
+    { "source": "fiapx.videos", "vhost": "/", "destination": "videos.resultados", "destination_type": "queue", "routing_key": "video.concluido", "arguments": {} },
+    { "source": "fiapx.videos", "vhost": "/", "destination": "videos.resultados", "destination_type": "queue", "routing_key": "video.falhou", "arguments": {} },
+    { "source": "fiapx.videos", "vhost": "/", "destination": "notificador.falhas", "destination_type": "queue", "routing_key": "video.falhou", "arguments": {} },
+    { "source": "fiapx.falhas", "vhost": "/", "destination": "processador.falhas", "destination_type": "queue", "routing_key": "", "arguments": {} }
+  ]
+}

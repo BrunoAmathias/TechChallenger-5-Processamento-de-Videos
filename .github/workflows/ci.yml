@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualidade:
+    name: Verificação do código
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - name: go.mod atualizado
+        run: go mod tidy -diff
+      - uses: golangci/golangci-lint-action@v10
+        with: { version: v2.16.0 }
+      - name: Vulnerabilidades conhecidas
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  testes:
+    name: Testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - name: Testes com cobertura
+        run: go test -race -coverprofile=cobertura.out ./...
+      - name: Resumo da cobertura
+        run: go tool cover -func=cobertura.out | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  ambiente:
+    name: Ambiente completo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Subir com Docker Compose
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Conferir o ambiente
+        run: ./scripts/verificar-ambiente.sh
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail 100
