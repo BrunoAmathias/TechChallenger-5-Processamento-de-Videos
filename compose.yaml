@@ -27,7 +27,7 @@ services:
     <<: *servico
     build: { context: ., target: servico, args: { SERVICO: acesso } }
     environment:
-      BANCO_URL: postgres://acesso:${ACESSO_BANCO_SENHA:-acesso-local}@postgres:5432/acesso?sslmode=disable
+      BANCO_URL: postgres://acesso:${ACESSO_BANCO_SENHA:?copie .env.example para .env}@postgres:5432/acesso?sslmode=disable
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -35,9 +35,9 @@ services:
     <<: *servico
     build: { context: ., target: servico, args: { SERVICO: videos } }
     environment:
-      BANCO_URL: postgres://videos:${VIDEOS_BANCO_SENHA:-videos-local}@postgres:5432/videos?sslmode=disable
+      BANCO_URL: postgres://videos:${VIDEOS_BANCO_SENHA:?copie .env.example para .env}@postgres:5432/videos?sslmode=disable
       REDIS_ENDERECO: redis:6379
-      RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:-fiapx}:${RABBITMQ_SENHA:-fiapx-local}@rabbitmq:5672/
+      RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:?copie .env.example para .env}:${RABBITMQ_SENHA:?copie .env.example para .env}@rabbitmq:5672/
       ARMAZENAMENTO_URL: http://armazenamento:8333
     depends_on:
       postgres: { condition: service_healthy }
@@ -49,7 +49,7 @@ services:
     <<: *servico
     build: { context: ., target: processador, args: { SERVICO: processador } }
     environment:
-      RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:-fiapx}:${RABBITMQ_SENHA:-fiapx-local}@rabbitmq:5672/
+      RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:?copie .env.example para .env}:${RABBITMQ_SENHA:?copie .env.example para .env}@rabbitmq:5672/
       ARMAZENAMENTO_URL: http://armazenamento:8333
     depends_on:
       filas: { condition: service_completed_successfully }
@@ -59,8 +59,8 @@ services:
     <<: *servico
     build: { context: ., target: servico, args: { SERVICO: notificador } }
     environment:
-      BANCO_URL: postgres://notificador:${NOTIFICADOR_BANCO_SENHA:-notificador-local}@postgres:5432/notificador?sslmode=disable
-      RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:-fiapx}:${RABBITMQ_SENHA:-fiapx-local}@rabbitmq:5672/
+      BANCO_URL: postgres://notificador:${NOTIFICADOR_BANCO_SENHA:?copie .env.example para .env}@postgres:5432/notificador?sslmode=disable
+      RABBITMQ_URL: amqp://${RABBITMQ_USUARIO:?copie .env.example para .env}:${RABBITMQ_SENHA:?copie .env.example para .env}@rabbitmq:5672/
     depends_on:
       postgres: { condition: service_healthy }
       filas: { condition: service_completed_successfully }
@@ -68,10 +68,10 @@ services:
   postgres:
     image: postgres:18.7-alpine
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_SENHA:-postgres-local}
-      ACESSO_BANCO_SENHA: ${ACESSO_BANCO_SENHA:-acesso-local}
-      VIDEOS_BANCO_SENHA: ${VIDEOS_BANCO_SENHA:-videos-local}
-      NOTIFICADOR_BANCO_SENHA: ${NOTIFICADOR_BANCO_SENHA:-notificador-local}
+      POSTGRES_PASSWORD: ${POSTGRES_SENHA:?copie .env.example para .env}
+      ACESSO_BANCO_SENHA: ${ACESSO_BANCO_SENHA:?copie .env.example para .env}
+      VIDEOS_BANCO_SENHA: ${VIDEOS_BANCO_SENHA:?copie .env.example para .env}
+      NOTIFICADOR_BANCO_SENHA: ${NOTIFICADOR_BANCO_SENHA:?copie .env.example para .env}
     volumes:
       - dados-postgres:/var/lib/postgresql
       - ./deploy/postgres:/docker-entrypoint-initdb.d:ro
@@ -97,8 +97,8 @@ services:
     # Nome fixo: o RabbitMQ grava os dados em uma pasta com o nome da máquina.
     hostname: rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USUARIO:-fiapx}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_SENHA:-fiapx-local}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USUARIO:?copie .env.example para .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_SENHA:?copie .env.example para .env}
     ports: ["127.0.0.1:15672:15672"]
     volumes:
       - dados-rabbitmq:/var/lib/rabbitmq
@@ -115,8 +115,8 @@ services:
     entrypoint: ["/bin/sh", "/criar-filas.sh"]
     environment:
       RABBITMQ_API: http://rabbitmq:15672
-      RABBITMQ_USUARIO: ${RABBITMQ_USUARIO:-fiapx}
-      RABBITMQ_SENHA: ${RABBITMQ_SENHA:-fiapx-local}
+      RABBITMQ_USUARIO: ${RABBITMQ_USUARIO:?copie .env.example para .env}
+      RABBITMQ_SENHA: ${RABBITMQ_SENHA:?copie .env.example para .env}
     volumes:
       - ./deploy/rabbitmq/criar-filas.sh:/criar-filas.sh:ro
       - ./deploy/rabbitmq/definitions.json:/definitions.json:ro
@@ -127,8 +127,8 @@ services:
     image: chrislusf/seaweedfs:4.59
     command: ["mini", "-dir=/data", "-bucket=videos,resultados", "-webdav=false", "-admin.ui=false"]
     environment:
-      AWS_ACCESS_KEY_ID: ${ARMAZENAMENTO_CHAVE:-fiapx}
-      AWS_SECRET_ACCESS_KEY: ${ARMAZENAMENTO_SEGREDO:-fiapx-local}
+      AWS_ACCESS_KEY_ID: ${ARMAZENAMENTO_CHAVE:?copie .env.example para .env}
+      AWS_SECRET_ACCESS_KEY: ${ARMAZENAMENTO_SEGREDO:?copie .env.example para .env}
     volumes: ["dados-armazenamento:/data"]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]

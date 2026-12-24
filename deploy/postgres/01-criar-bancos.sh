@@ -4,7 +4,9 @@
 set -eu
 
 criar_banco() {
-    psql -v ON_ERROR_STOP=1 -v nome="$1" -v senha="$2" --username "$POSTGRES_USER" --dbname postgres <<-'SQL'
+    nome="$1"
+    senha="$2"
+    psql -v ON_ERROR_STOP=1 -v nome="$nome" -v senha="$senha" --username "$POSTGRES_USER" --dbname postgres <<-'SQL'
 		CREATE ROLE :"nome" LOGIN PASSWORD :'senha';
 		CREATE DATABASE :"nome" OWNER :"nome";
 		REVOKE ALL ON DATABASE :"nome" FROM PUBLIC;

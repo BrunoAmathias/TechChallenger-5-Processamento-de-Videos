@@ -7,16 +7,20 @@ cd "$(dirname "$0")/.."
 gateway="http://localhost:${PORTA_GATEWAY:-8080}"
 falhas=0
 
-conferir() { # descrição, valor esperado, valor obtido
-    if [[ "$2" == "$3" ]]; then
-        echo "ok     $1"
+conferir() {
+    local descricao="$1" esperado="$2" obtido="$3"
+    if [[ "$esperado" == "$obtido" ]]; then
+        echo "ok     $descricao"
     else
-        echo "FALHA  $1 (esperado: $2, obtido: $3)"
+        echo "FALHA  $descricao (esperado: $esperado, obtido: $obtido)"
         falhas=$((falhas + 1))
     fi
 }
 
-codigo() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
+codigo() {
+    local url="$1"
+    curl -s -o /dev/null -w '%{http_code}' "$url"
+}
 
 conferir "acesso responde pelo gateway" 200 "$(codigo "$gateway/api/acesso/saude/pronto")"
 conferir "videos responde pelo gateway" 200 "$(codigo "$gateway/api/videos/saude/pronto")"
@@ -27,13 +31,16 @@ for servico in acesso videos processador notificador; do
     conferir "$servico não roda como root" 10001 "$(docker compose exec -T "$servico" id -u)"
 done
 
-consultar() { # usuário, senha, banco
-    docker compose exec -T -e PGPASSWORD="$2" postgres \
-        psql -h 127.0.0.1 -U "$1" -d "$3" -tAc 'select 1' 2>&1 | grep -oE '^1$|permission denied' | head -1
+# Entra com o usuário do serviço de acesso no banco informado.
+consultar_como_acesso() {
+    local banco="$1"
+    # A senha é lida dentro do container, a partir da mesma variável que criou o usuário.
+    # shellcheck disable=SC2016
+    docker compose exec -T postgres sh -c \
+        'PGPASSWORD="$ACESSO_BANCO_SENHA" psql -h 127.0.0.1 -U acesso -d "$1" -tAc "select 1"' sh "$banco" 2>&1 | grep -oE '^1$|permission denied' | head -1
 }
-senha_acesso="${ACESSO_BANCO_SENHA:-acesso-local}"
-conferir "acesso entra no próprio banco" 1 "$(consultar acesso "$senha_acesso" acesso)"
-conferir "acesso não entra no banco de videos" "permission denied" "$(consultar acesso "$senha_acesso" videos)"
+conferir "acesso entra no próprio banco" 1 "$(consultar_como_acesso acesso)"
+conferir "acesso não entra no banco de videos" "permission denied" "$(consultar_como_acesso videos)"
 
 filas=$(docker compose exec -T rabbitmq rabbitmqctl -q list_queues --no-table-headers name type | sort | tr '\t' ':' | tr '\n' ' ')
 conferir "filas duráveis criadas" \

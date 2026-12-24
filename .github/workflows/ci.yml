@@ -22,7 +22,7 @@ jobs:
         with: { go-version-file: go.mod }
       - name: go.mod atualizado
         run: go mod tidy -diff
-      - uses: golangci/golangci-lint-action@v10.0.0
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with: { version: v2.16.0 }
       - name: Vulnerabilidades conhecidas
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Subir com Docker Compose
-        run: docker compose up -d --build --wait --wait-timeout 180
+        run: cp .env.example .env && docker compose up -d --build --wait --wait-timeout 180
       - name: Conferir o ambiente
         run: ./scripts/verificar-ambiente.sh
       - name: Logs em caso de falha

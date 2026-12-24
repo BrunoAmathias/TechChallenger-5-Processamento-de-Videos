@@ -1,6 +1,6 @@
 # FIAP X: processamento de vídeos
 
-O usuário envia vídeos, acompanha o status e baixa um `.zip` com as imagens extraídas de cada um. O projeto é a evolução do [projeto base](legado/) para o Hackathon da Fase 5 (POSTECH SOAT).
+O usuário envia vídeos, acompanha o status e baixa um `.zip` com as imagens extraídas de cada um. O projeto é a evolução do [projeto base](https://github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/tree/f7e36c1bfaafe293ebf7150847657b0e24ece961) para o Hackathon da Fase 5 (POSTECH SOAT).
 
 ## Situação
 
@@ -18,9 +18,10 @@ Nesta fase os serviços sobem, conferem suas dependências e respondem às verif
 
 ## Como executar
 
-É preciso ter o Docker com Docker Compose. Na raiz do projeto:
+É preciso ter o Docker com Docker Compose. Na raiz do projeto, crie o arquivo de configuração local, uma única vez, e suba o ambiente:
 
 ```sh
+cp .env.example .env
 docker compose up -d --build --wait
 ```
 
@@ -38,7 +39,7 @@ Para conferir o ambiente inteiro (no Windows, use o Git Bash ou o WSL):
 
 Para parar, use `docker compose down`. Acrescente `-v` só se quiser apagar também os dados.
 
-As senhas padrão servem apenas para o ambiente local. Para trocá-las, copie `.env.example` para `.env` antes da primeira execução.
+As senhas do `.env.example` servem apenas para o ambiente local. Para trocá-las, edite o `.env` antes da primeira execução.
 
 ## Testes
 
@@ -61,7 +62,6 @@ servicos/              um diretório por microsserviço
 internal/plataforma/   código técnico comum: configuração, logs, saúde e servidor HTTP
 deploy/                scripts de criação dos bancos, das filas e rotas do gateway
 docs/                  arquitetura e decisões
-legado/                projeto base original, mantido até a Fase 4
 ```
 
 ## Documentação
