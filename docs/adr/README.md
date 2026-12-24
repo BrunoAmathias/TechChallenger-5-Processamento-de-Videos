@@ -1,0 +1,9 @@
+# Decisões de arquitetura
+
+| Nº | Decisão |
+|---|---|
+| [001](001-microsservicos-em-go.md) | Quatro microsserviços em Go, em um único repositório |
+| [002](002-rabbitmq-e-outbox.md) | RabbitMQ com eventos gravados no banco antes da publicação |
+| [003](003-dados.md) | Um banco PostgreSQL por serviço e Redis só como cache |
+| [004](004-armazenamento-de-objetos.md) | Vídeos e `.zip` em armazenamento S3, com SeaweedFS |
+| [005](005-execucao-e-gateway.md) | Docker Compose, Kubernetes local e Traefik |

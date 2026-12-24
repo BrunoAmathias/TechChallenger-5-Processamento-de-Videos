@@ -1,25 +1,31 @@
-# DOCKERFILE SIMPLES (sem boas práticas - propositalmente!)
-# Este é um exemplo de como NÃO fazer um Dockerfile
+# syntax=docker/dockerfile:1
 
-FROM golang:1.21-alpine
+# Um único Dockerfile para os quatro serviços:
+#   docker build --build-arg SERVICO=acesso .
+#   docker build --build-arg SERVICO=processador --target processador .
 
-# Instalar ffmpeg
-RUN apk add --no-cache ffmpeg
+FROM golang:1.27-alpine AS compilacao
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY internal ./internal
+COPY servicos ./servicos
+ARG SERVICO
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /servico "./servicos/${SERVICO}/cmd"
 
-# Criar diretório de trabalho
-WORKDIR /app
-
-# Copiar arquivos
-COPY . .
-
-# Instalar dependências
-RUN go mod tidy
-
-# Criar diretórios necessários
-RUN mkdir -p uploads outputs temp
-
-# Expor porta
+FROM alpine:3.25 AS base
+RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 10001 app
 EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=6 \
+    CMD wget -q -O /dev/null http://127.0.0.1:8080/saude/pronto || exit 1
 
-# Executar aplicação
-CMD ["go", "run", "main.go"] 
+FROM base AS processador
+RUN apk add --no-cache ffmpeg
+COPY --from=compilacao /servico /servico
+USER app
+ENTRYPOINT ["/servico"]
+
+FROM base AS servico
+COPY --from=compilacao /servico /servico
+USER app
+ENTRYPOINT ["/servico"]

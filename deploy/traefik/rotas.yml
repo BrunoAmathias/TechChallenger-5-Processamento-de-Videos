@@ -1,0 +1,28 @@
+# Só o que está listado aqui fica acessível de fora. O processador e o notificador
+# não têm rota pública.
+http:
+  routers:
+    acesso:
+      rule: PathPrefix(`/api/acesso`)
+      service: acesso
+      middlewares: [prefixo-acesso]
+    videos:
+      rule: PathPrefix(`/api/videos`)
+      service: videos
+      middlewares: [prefixo-videos]
+  middlewares:
+    prefixo-acesso:
+      stripPrefix:
+        prefixes: [/api/acesso]
+    prefixo-videos:
+      stripPrefix:
+        prefixes: [/api/videos]
+  services:
+    acesso:
+      loadBalancer:
+        servers:
+          - url: http://acesso:8080
+    videos:
+      loadBalancer:
+        servers:
+          - url: http://videos:8080

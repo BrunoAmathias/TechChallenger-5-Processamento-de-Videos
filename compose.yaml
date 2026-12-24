@@ -1,0 +1,7 @@
+name: fiapx
+
+include:
+  - path: deploy/compose/ambiente.yaml
+    project_directory: .
+    # Valores do ambiente local. Um arquivo .env na raiz, se existir, tem prioridade.
+    env_file: .env.example

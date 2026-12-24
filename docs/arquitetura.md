@@ -1,0 +1,122 @@
+# Arquitetura
+
+O envio e o processamento são separados por uma fila. Quem envia recebe a confirmação assim que o vídeo está guardado, e os processadores trabalham em paralelo, no ritmo que conseguirem.
+
+Este documento descreve a arquitetura completa. O [README](../README.md) mostra o que já está implementado.
+
+## Componentes
+
+```mermaid
+flowchart TB
+    usuario([Navegador]) --> gateway[Gateway<br/>Traefik]
+    gateway --> acesso[Acesso]
+    gateway --> videos[Vídeos]
+    acesso --> bda[(PostgreSQL<br/>acesso)]
+    videos --> bdv[(PostgreSQL<br/>videos)]
+    videos --> redis[(Redis)]
+    videos <--> s3[(Armazenamento S3<br/>SeaweedFS)]
+    videos <--> fila{{RabbitMQ}}
+    fila <--> processador[Processador<br/>várias cópias]
+    processador <--> s3
+    fila --> notificador[Notificador]
+    notificador --> bdn[(PostgreSQL<br/>notificador)]
+    notificador --> email([E-mail])
+```
+
+| Serviço | Responsabilidade | Dados próprios |
+|---|---|---|
+| Acesso | Cadastro, login e emissão do token | Usuários e hash das senhas |
+| Vídeos | Envio, status e download, sempre restritos ao dono do vídeo | Vídeos, status e eventos a publicar |
+| Processador | Extração de uma imagem por segundo e geração do `.zip` | Nenhum |
+| Notificador | E-mail ao usuário quando um vídeo falha | Avisos já enviados |
+
+Nenhum serviço acessa o banco de outro. Cada um tem seu usuário no PostgreSQL, sem permissão de conexão nos demais bancos.
+
+## Do envio ao download
+
+```mermaid
+sequenceDiagram
+    actor U as Usuário
+    participant V as Vídeos
+    participant S as Armazenamento
+    participant B as Banco de vídeos
+    participant F as RabbitMQ
+    participant P as Processador
+    U->>V: envia o vídeo, com token
+    V->>S: grava o arquivo
+    V->>B: grava o vídeo e o evento na mesma transação
+    V-->>U: 202, vídeo na fila
+    V->>F: publica video.enviado e espera a confirmação
+    F->>P: entrega o pedido
+    P->>F: video.processando
+    P->>S: lê o vídeo e grava o .zip
+    P->>F: video.concluido
+    P->>F: confirma o pedido
+    F->>V: atualiza o status
+    U->>V: baixa o .zip
+```
+
+## Status do vídeo
+
+```mermaid
+stateDiagram-v2
+    [*] --> na_fila: envio aceito
+    na_fila --> processando
+    processando --> concluido
+    processando --> erro
+    na_fila --> erro: tentativas esgotadas
+    concluido --> [*]
+    erro --> [*]
+```
+
+## Mensageria
+
+| Exchange | Evento | Fila | Quem consome |
+|---|---|---|---|
+| `fiapx.videos` | `video.enviado` | `processador.pedidos` | Processador |
+| `fiapx.videos` | `video.processando`, `video.concluido`, `video.falhou` | `videos.resultados` | Vídeos |
+| `fiapx.videos` | `video.falhou` | `notificador.falhas` | Notificador |
+| `fiapx.falhas` | Pedidos que esgotaram as tentativas | `processador.falhas` | Processador, que publica `video.falhou` |
+
+## Como nenhuma requisição se perde
+
+A garantia vale para todo vídeo confirmado ao usuário com o código 202: ele termina como `concluido` ou `erro`.
+
+| Situação | O que acontece |
+|---|---|
+| Pico de envios | Os pedidos esperam na fila, gravada em disco, e mais cópias do processador podem ser iniciadas |
+| RabbitMQ fora do ar durante o envio | O evento fica no banco de vídeos e é publicado quando a fila voltar |
+| Processador cai no meio do trabalho | O pedido não foi confirmado, então volta para a fila |
+| Falha que se repete | Após o limite de entregas, o pedido vai para `processador.falhas` e o vídeo recebe o status `erro` |
+| Arquivo inválido | O erro é definitivo: o vídeo vai direto para `erro`, sem novas tentativas |
+| O mesmo evento chega duas vezes | O consumidor identifica o vídeo e não repete o resultado nem o e-mail |
+
+## Escala
+
+Os serviços não guardam estado local, então podem ter várias cópias. O processador escala separadamente das APIs, porque é ele que consome CPU.
+
+## Organização do código
+
+Cada serviço segue a arquitetura limpa, com dependências sempre apontando para dentro:
+
+```
+servicos/<nome>/cmd                  montagem e início do serviço
+servicos/<nome>/internal/dominio     regras de negócio, sem dependência externa
+servicos/<nome>/internal/aplicacao   casos de uso e interfaces de que eles precisam
+servicos/<nome>/internal/infra       HTTP, banco, fila e armazenamento
+```
+
+O compilador do Go impede que um serviço importe o `internal` de outro. Só `internal/plataforma`, com código técnico e sem regra de negócio, é compartilhado. As camadas de cada serviço surgem junto com a primeira função de negócio dele.
+
+## Onde cada requisito da Fase 5 é atendido
+
+| Requisito | Solução | Fase |
+|---|---|---|
+| Processar mais de um vídeo ao mesmo tempo | Várias cópias do processador consumindo a mesma fila | 4 |
+| Não perder requisição em picos | Evento gravado com o vídeo, fila durável e confirmação manual | 3 e 4 |
+| Usuário e senha | Serviço de acesso e token | 2 |
+| Listagem de status | Serviço de vídeos, com cache no Redis | 3 |
+| Notificação de erro | Notificador por e-mail | 5 |
+| Persistência | PostgreSQL e armazenamento S3 | 2 e 3 |
+| Escalabilidade | Serviços sem estado e escalonamento no Kubernetes | 6 |
+| GitHub, testes e CI/CD | Pull requests e GitHub Actions | 1 a 7 |
