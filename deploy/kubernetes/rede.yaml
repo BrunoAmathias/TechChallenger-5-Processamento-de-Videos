@@ -1,0 +1,168 @@
+# Quem pode falar com quem dentro do cluster. O serviço de vídeos confia no usuário informado
+# pelo gateway, então nenhum outro pode chamá-lo. O gateway e o Grafana, abertos para fora,
+# não têm regra. Depende de um cluster que aplique NetworkPolicy, como kind e k3s. Nos outros,
+# as regras são ignoradas.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web
+spec:
+  podSelector: { matchLabels: { app: web } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: gateway } }
+      ports: [{ port: 8080 }]
+    - from:
+        - podSelector: { matchLabels: { app: prometheus } }
+      ports: [{ port: 9090 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: acesso
+spec:
+  podSelector: { matchLabels: { app: acesso } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: gateway } }
+      ports: [{ port: 8080 }]
+    - from:
+        - podSelector: { matchLabels: { app: prometheus } }
+      ports: [{ port: 9090 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: videos
+spec:
+  podSelector: { matchLabels: { app: videos } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: gateway } }
+      ports: [{ port: 8080 }]
+    - from:
+        - podSelector: { matchLabels: { app: prometheus } }
+      ports: [{ port: 9090 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: notificador
+spec:
+  podSelector: { matchLabels: { app: notificador } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: prometheus } }
+      ports: [{ port: 9090 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector: { matchLabels: { app: postgres } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: acesso } }
+        - podSelector: { matchLabels: { app: videos } }
+        - podSelector: { matchLabels: { app: notificador } }
+      ports: [{ port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis
+spec:
+  podSelector: { matchLabels: { app: redis } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: videos } }
+      ports: [{ port: 6379 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rabbitmq
+spec:
+  podSelector: { matchLabels: { app: rabbitmq } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: videos } }
+        - podSelector: { matchLabels: { app: processador } }
+        - podSelector: { matchLabels: { app: notificador } }
+      ports: [{ port: 5672 }]
+    - from:
+        - podSelector: { matchLabels: { app: filas } }
+      ports: [{ port: 15672 }]
+    - from:
+        - podSelector: { matchLabels: { app: prometheus } }
+      ports: [{ port: 15692 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: armazenamento
+spec:
+  podSelector: { matchLabels: { app: armazenamento } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: videos } }
+        - podSelector: { matchLabels: { app: processador } }
+      ports: [{ port: 8333 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: email
+spec:
+  podSelector: { matchLabels: { app: email } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: notificador } }
+        - podSelector: { matchLabels: { app: grafana } }
+      ports: [{ port: 1025 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prometheus
+spec:
+  podSelector: { matchLabels: { app: prometheus } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: grafana } }
+      ports: [{ port: 9090 }]
+---
+# O processador abre arquivos enviados por desconhecidos. Mesmo que um deles explorasse uma
+# falha do ffmpeg, só alcançaria a fila e o armazenamento, e nunca a internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: processador
+spec:
+  podSelector: { matchLabels: { app: processador } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: prometheus } }
+      ports: [{ port: 9090 }]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app: rabbitmq } }
+      ports: [{ port: 5672 }]
+    - to:
+        - podSelector: { matchLabels: { app: armazenamento } }
+      ports: [{ port: 8333 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]

@@ -48,6 +48,12 @@ for servico in "${servicos[@]}"; do
     compilacoes+=($!)
 done
 for compilacao in "${compilacoes[@]}"; do wait "$compilacao"; done
+# Os nós do kind não enxergam as imagens da máquina.
+if [[ "$contexto" == kind-* ]]; then
+    for servico in "${servicos[@]}"; do
+        kind load docker-image --name "${contexto#kind-}" "fiapx-$servico:local"
+    done
+fi
 
 # O escalonamento automático depende das medidas do metrics-server. O Docker Desktop não
 # o traz instalado, e o certificado dos nós locais não é assinado por uma autoridade.

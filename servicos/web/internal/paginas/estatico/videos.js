@@ -26,6 +26,7 @@ let limite = POR_PAGINA;
 let tamanhoMaximo = Infinity;
 let enviosAtivos = 0;
 const espera = [];
+let itens = new Map(); // o que está na tela, por id do vídeo
 
 export function abrirVideos(avisarSessaoPerdida) {
   sessao++;
@@ -40,6 +41,7 @@ export function fecharVideos() {
   espera.length = 0;
   $("#envios").replaceChildren();
   $("#videos").replaceChildren();
+  itens.clear();
 }
 
 async function atualizar() {
@@ -73,24 +75,42 @@ function mostrar(videos) {
   $("#aviso-lista").hidden = true;
   $("#sem-videos").hidden = videos.length > 0;
   $("#mostrar-mais").hidden = videos.length < limite || limite >= LIMITE_MAXIMO;
-  $("#videos").replaceChildren(...videos.map((video) => {
-    const { item, detalhe } = criarItem(video.nome_arquivo);
-    detalhe.textContent = `${tamanhoLegivel(video.tamanho)}, enviado em ${formatoDeData.format(new Date(video.criado_em))}`;
-    if (video.status === "concluido") {
-      detalhe.textContent += `, ${video.imagens} ${video.imagens === 1 ? "imagem" : "imagens"}`;
-      const baixar = criar("a", "", "Baixar .zip");
-      baixar.href = `/api/videos/${video.id}/zip`;
-      baixar.download = "";
-      baixar.setAttribute("aria-label", `Baixar imagens de ${video.nome_arquivo}`);
-      item.append(baixar);
-    }
-    if (video.motivo_erro) {
-      const motivo = criar("div", "item-detalhe falha", video.motivo_erro);
-      detalhe.after(motivo);
-    }
-    item.append(criar("span", `status status-${video.status}`, NOMES_DOS_STATUS[video.status] ?? video.status));
-    return item;
-  }));
+
+  // Só troca o que mudou. Refazer a lista a cada consulta tiraria o foco e o clique de quem
+  // está usando um dos links.
+  const lista = $("#videos");
+  const novos = new Map();
+  for (const video of videos) {
+    const conteudo = JSON.stringify(video);
+    const atual = itens.get(video.id);
+    novos.set(video.id, atual?.conteudo === conteudo ? atual : { conteudo, item: criarVideo(video) });
+  }
+  for (const [id, { item }] of itens) {
+    if (novos.get(id)?.item !== item) item.remove();
+  }
+  [...novos.values()].forEach(({ item }, posicao) => {
+    if (lista.children[posicao] !== item) lista.insertBefore(item, lista.children[posicao] ?? null);
+  });
+  itens = novos;
+}
+
+function criarVideo(video) {
+  const { item, detalhe } = criarItem(video.nome_arquivo);
+  detalhe.textContent = `${tamanhoLegivel(video.tamanho)}, enviado em ${formatoDeData.format(new Date(video.criado_em))}`;
+  if (video.status === "concluido") {
+    detalhe.textContent += `, ${video.imagens} ${video.imagens === 1 ? "imagem" : "imagens"}`;
+    const baixar = criar("a", "", "Baixar .zip");
+    baixar.href = `/api/videos/${video.id}/zip`;
+    baixar.download = "";
+    baixar.setAttribute("aria-label", `Baixar imagens de ${video.nome_arquivo}`);
+    item.append(baixar);
+  }
+  if (video.motivo_erro) {
+    const motivo = criar("div", "item-detalhe falha", video.motivo_erro);
+    detalhe.after(motivo);
+  }
+  item.append(criar("span", `status status-${video.status}`, NOMES_DOS_STATUS[video.status] ?? video.status));
+  return item;
 }
 
 function acrescentar(arquivos) {

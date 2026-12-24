@@ -27,6 +27,7 @@ resources:
   - processador.yaml
   - notificador.yaml
   - escala.yaml
+  - rede.yaml
   # Monitoramento
   - prometheus.yaml
   - grafana.yaml

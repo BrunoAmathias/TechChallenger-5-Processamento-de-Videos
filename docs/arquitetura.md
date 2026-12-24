@@ -2,7 +2,7 @@
 
 O envio e o processamento são separados por uma fila. Quem envia recebe a confirmação assim que o vídeo está guardado, e os processadores trabalham em paralelo, no ritmo que conseguirem.
 
-Este documento descreve a arquitetura completa. O [README](../README.md) mostra o que já está implementado.
+O [README](../README.md) explica como executar.
 
 ## Componentes
 
@@ -164,17 +164,46 @@ servicos/<nome>/internal/aplicacao   casos de uso e interfaces de que eles preci
 servicos/<nome>/internal/infra       HTTP, banco, fila e armazenamento
 ```
 
-O compilador do Go impede que um serviço importe o `internal` de outro. Só `internal/plataforma`, com código técnico e sem regra de negócio, é compartilhado. As camadas de cada serviço surgem junto com a primeira função de negócio dele.
+O compilador do Go impede que um serviço importe o `internal` de outro. Só `internal/plataforma`, com código técnico e sem regra de negócio, é compartilhado.
+
+## Segurança
+
+| Risco | Proteção |
+|---|---|
+| Adivinhação de senha | Senhas com bcrypt, cinco tentativas a cada 15 minutos e limite de chamadas por origem |
+| Acesso ao vídeo de outra pessoa | Toda consulta filtra pelo dono, e o vídeo alheio responde 404 |
+| Usuário forjado | O gateway descarta os cabeçalhos de identidade enviados pelo cliente. No Kubernetes, só ele alcança as APIs |
+| Token roubado por script | Cookie `HttpOnly` e `SameSite=Strict`, e páginas que só aceitam scripts do próprio site |
+| Vídeo malicioso | O ffmpeg só abre arquivos locais, tem tempo máximo e roda sem root. No Kubernetes, o processador só alcança a fila e o armazenamento |
+| Senhas no repositório | No Kubernetes, são geradas na instalação. As do `.env.example` servem só ao ambiente local |
+
+## Limites conhecidos
+
+O sistema foi feito para rodar localmente. Antes de abri-lo para a internet, seria preciso:
+
+- Usar HTTPS no gateway e ligar `COOKIE_SEGURO`.
+- Confirmar o e-mail no cadastro. Hoje, alguém pode cadastrar o endereço de outra pessoa.
+- Preservar o endereço de origem no balanceador. No Kubernetes local, todos podem aparecer com o mesmo, e aí dividem o limite de chamadas de login.
+- Limitar o espaço por usuário e apagar vídeos antigos. Hoje, nada é apagado.
+- Replicar o PostgreSQL, o RabbitMQ e o armazenamento, e fazer cópias de segurança. Hoje, há uma cópia de cada.
 
 ## Onde cada requisito da Fase 5 é atendido
 
-| Requisito | Solução | Fase |
+| Requisito | Solução | Como conferir |
 |---|---|---|
-| Processar mais de um vídeo ao mesmo tempo | Várias cópias do processador consumindo a mesma fila | 4 |
-| Não perder requisição em picos | Evento gravado com o vídeo, fila durável e confirmação manual | 3 e 4 |
-| Usuário e senha | Serviço de acesso e token | 2 |
-| Listagem de status | Serviço de vídeos, com cache no Redis | 3 |
-| Notificação de erro | Notificador por e-mail | 5 |
-| Persistência | PostgreSQL e armazenamento S3 | 2 e 3 |
-| Escalabilidade | Serviços sem estado e escalonamento no Kubernetes | 6 |
-| GitHub, testes e CI/CD | Pull requests e GitHub Actions | 1 a 7 |
+| Processar mais de um vídeo ao mesmo tempo | Várias cópias do processador consumindo a mesma fila | Enviar vários vídeos e ver mais de um como "Processando", ou rodar `scripts/verificar-ambiente.sh` |
+| Não perder requisição em picos | Evento gravado com o vídeo, fila durável e confirmação manual | `scripts/teste-de-pico.sh`, que derruba um processador e compara os vídeos um por um |
+| Usuário e senha | [Serviço de acesso](../servicos/acesso) e token conferido no gateway | Abrir `/api/videos` sem login: a resposta é 401 |
+| Listagem de status dos vídeos de um usuário | [Serviço de vídeos](../servicos/videos), com cache no Redis | Página inicial, depois do login |
+| Notificação em caso de erro | [Notificador](../servicos/notificador) por e-mail | Enviar um arquivo corrompido e abrir a caixa de teste |
+| Persistir os dados | PostgreSQL e armazenamento S3 em volumes | `docker compose down` e `up`: os vídeos continuam lá |
+| Arquitetura que permita escalar | Serviços sem estado e [escalonamento automático](../deploy/kubernetes/escala.yaml) | Painel do Grafana durante o teste de pico |
+| Versionado no GitHub | Um pull request por fase | [Pull requests](https://github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/pulls?q=is%3Apr) |
+| Testes | Unitários, de integração, do ambiente, de ponta a ponta e de pico | `scripts/testar.sh` e a aba Actions |
+| CI/CD | [CI](../.github/workflows/ci.yml) e [Entrega](../.github/workflows/entrega.yml) | [Aba Actions](https://github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/actions) |
+| Containers | Docker, com Docker Compose e Kubernetes | [README](../README.md) |
+| Mensageria | RabbitMQ | [Decisão 002](adr/002-rabbitmq-e-outbox.md) |
+| Banco de dados e cache | PostgreSQL e Redis | [Decisão 003](adr/003-dados.md) |
+| Monitoramento | Prometheus e Grafana | [Decisão 008](adr/008-escala-e-monitoramento.md) |
+| Documentação da arquitetura | Este documento e as [decisões](adr/README.md) | |
+| Script de criação do banco e de outros recursos | [Bancos](../deploy/postgres/01-criar-bancos.sh), tabelas do [acesso](../servicos/acesso/migracoes), de [vídeos](../servicos/videos/migracoes) e do [notificador](../servicos/notificador/migracoes), e [filas](../deploy/rabbitmq/definitions.json) | Rodam sozinhos na primeira execução |

@@ -2,27 +2,27 @@
 
 O usuário envia vídeos, acompanha o status e baixa um `.zip` com as imagens extraídas de cada um. O projeto é a evolução do [projeto base](https://github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/tree/f7e36c1bfaafe293ebf7150847657b0e24ece961) para o Hackathon da Fase 5 (POSTECH SOAT).
 
-## Situação
+## O que o sistema faz
 
-| Fase | Entrega | Situação |
-|---|---|---|
-| 1 | Arquitetura, ambiente local e CI | Pronta para validação |
-| 2 | Cadastro e login | Pronta para validação |
-| 3 | Envio de vídeos e lista de status | Pronta para validação |
-| 4 | Processamento em paralelo e download | Pronta para validação |
-| 5 | E-mail em caso de erro | Pronta para validação |
-| 6 | Kubernetes, monitoramento e teste de pico | Pronta para validação |
-| 7 | Deploy automático e documentação final | A fazer |
+- Cadastro e login por e-mail e senha. Cada usuário só vê os próprios vídeos.
+- Envio de vários vídeos de uma vez, com processamento em paralelo.
+- Lista com o status de cada vídeo e download do `.zip` com uma imagem por segundo.
+- E-mail ao usuário quando um vídeo falha, com o motivo e o que fazer.
+- Nenhum vídeo aceito se perde, mesmo com um pico de envios ou a queda de um serviço.
 
-Já é possível criar uma conta, enviar vários vídeos de uma vez, acompanhar o processamento de cada um e baixar as imagens. Se um vídeo falhar, o usuário recebe um e-mail com o motivo.
+A [arquitetura](docs/arquitetura.md#onde-cada-requisito-da-fase-5-é-atendido) mostra onde cada requisito da Fase 5 é atendido e como conferir.
 
 ## Como executar
 
-É preciso ter o Docker com Docker Compose. Na raiz do projeto:
+É preciso ter o [Git](https://git-scm.com/downloads) e o [Docker Desktop](https://www.docker.com/products/docker-desktop/), ou o Docker Engine com Docker Compose no Linux. Nada mais: os serviços são compilados dentro dos containers.
 
 ```sh
+git clone https://github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos.git
+cd TechChallenger-5-Processamento-de-Videos
 docker compose up -d --build --wait
 ```
+
+A primeira vez leva alguns minutos, para baixar as imagens. Quando o comando terminar, abra http://localhost:8080, crie uma conta e envie um vídeo.
 
 | Endereço | O que é |
 |---|---|
@@ -41,6 +41,8 @@ Para conferir o ambiente inteiro, incluindo a queda dos processadores no meio do
 Nenhum e-mail sai para a internet. Para enviar de verdade, defina os valores `SMTP_*` e `EMAIL_REMETENTE` em um `.env`, como explica o [`.env.example`](.env.example).
 
 Para parar, use `docker compose down`. Acrescente `-v` só se quiser apagar também os dados.
+
+Se o comando informar que uma porta já está em uso, mude `PORTA_GATEWAY` em um `.env` ou feche o programa que usa a porta. Para ver o que aconteceu em um serviço, use `docker compose logs videos`, trocando o nome.
 
 As senhas do [`.env.example`](.env.example) servem apenas para o ambiente local. Para trocá-las, crie um `.env` com os novos valores antes da primeira execução.
 
@@ -68,6 +70,12 @@ O teste de pico envia 100 vídeos, 20 por vez, derruba um processador no meio do
 ./scripts/teste-de-pico.sh
 ```
 
+O teste de ponta a ponta usa o sistema como um usuário faria, do cadastro ao aviso por e-mail, e confere o monitoramento:
+
+```sh
+./scripts/teste-de-ponta-a-ponta.sh
+```
+
 Para seguir um vídeo por todos os serviços, use o identificador dele:
 
 ```sh
@@ -86,7 +94,16 @@ Com o Go, na versão indicada em `go.mod`, e o ffmpeg instalados, e o Docker em 
 
 O script inicia PostgreSQL, Redis, RabbitMQ, armazenamento e caixa de e-mail descartáveis para os testes de integração. Com `go test ./...`, eles são pulados.
 
-O [CI](.github/workflows/ci.yml) roda a cada pull request: análise do código, vulnerabilidades conhecidas, testes com cobertura mínima de 80%, manifestos do Kubernetes e o ambiente completo no Docker Compose.
+## CI/CD
+
+Dois fluxos do GitHub Actions rodam a cada pull request e a cada mudança na `main`:
+
+| Fluxo | O que faz |
+|---|---|
+| [CI](.github/workflows/ci.yml) | Análise do código, vulnerabilidades conhecidas, testes com cobertura mínima de 80%, manifestos do Kubernetes e o ambiente completo no Docker Compose |
+| [Entrega](.github/workflows/entrega.yml) | Cria um cluster Kubernetes, instala o sistema com o mesmo script usado localmente e roda o teste de ponta a ponta e o de pico. Na `main`, publica no GitHub Container Registry as imagens que passaram |
+
+O cluster do deploy automático existe só durante o teste. A [decisão 009](docs/adr/009-entrega-continua.md) explica a escolha e como seguir para um cluster permanente.
 
 ## Organização
 
