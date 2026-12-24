@@ -16,8 +16,16 @@ import (
 	"github.com/BrunoAmathias/TechChallenger-5-Processamento-de-Videos/internal/plataforma/servidor"
 )
 
-// Montar lê a configuração do serviço e devolve as verificações das dependências.
-type Montar func(cfg *config.Leitor) map[string]saude.Verificacao
+// Partes é o que cada serviço fornece. Todos os campos são opcionais.
+type Partes struct {
+	Rotas        func(mux *http.ServeMux)
+	Verificacoes map[string]saude.Verificacao
+	// Encerrar libera os recursos depois que o servidor para de atender.
+	Encerrar func()
+}
+
+// Montar lê a configuração e prepara o serviço.
+type Montar func(ctx context.Context, log *slog.Logger, cfg *config.Leitor) (Partes, error)
 
 // Principal inicia o serviço e encerra o processo com código 1 em caso de falha.
 func Principal(nome string, montar Montar) {
@@ -35,9 +43,12 @@ func Principal(nome string, montar Montar) {
 func Executar(ctx context.Context, log *slog.Logger, montar Montar) error {
 	var cfg config.Leitor
 	endereco := cfg.Opcional("ENDERECO_HTTP", ":8080")
-	verificacoes := montar(&cfg)
-	if err := cfg.Erro(); err != nil {
+	partes, err := montar(ctx, log, &cfg)
+	if err != nil {
 		return err
+	}
+	if partes.Encerrar != nil {
+		defer partes.Encerrar()
 	}
 
 	ouvinte, err := (&net.ListenConfig{}).Listen(ctx, "tcp", endereco)
@@ -45,6 +56,9 @@ func Executar(ctx context.Context, log *slog.Logger, montar Montar) error {
 		return err
 	}
 	mux := http.NewServeMux()
-	saude.Registrar(mux, log, verificacoes)
+	saude.Registrar(mux, log, partes.Verificacoes)
+	if partes.Rotas != nil {
+		partes.Rotas(mux)
+	}
 	return servidor.Executar(ctx, log, ouvinte, mux)
 }

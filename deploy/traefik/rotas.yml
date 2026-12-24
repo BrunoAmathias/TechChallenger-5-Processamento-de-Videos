@@ -3,14 +3,30 @@
 http:
   routers:
     acesso:
-      rule: PathPrefix(`/api/acesso`)
+      # As rotas internas do serviço de acesso são só para o gateway.
+      rule: PathPrefix(`/api/acesso`) && !PathPrefix(`/api/acesso/interno`)
       service: acesso
-      middlewares: [prefixo-acesso]
+      middlewares: [ritmo-acesso, prefixo-acesso]
     videos:
       rule: PathPrefix(`/api/videos`)
       service: videos
-      middlewares: [prefixo-videos]
+      middlewares: [autenticado, prefixo-videos]
+    web:
+      rule: PathPrefix(`/`) && !PathPrefix(`/api`)
+      service: web
   middlewares:
+    # Conferir senha custa CPU. O limite por endereço de origem evita que uma enxurrada
+    # de cadastros ou logins ocupe o serviço.
+    ritmo-acesso:
+      rateLimit:
+        average: 10
+        burst: 30
+    # Recusa a requisição sem token válido. Os cabeçalhos abaixo sempre vêm do serviço
+    # de acesso: o Traefik descarta os que o cliente enviar com o mesmo nome.
+    autenticado:
+      forwardAuth:
+        address: http://acesso:8080/interno/verificar
+        authResponseHeaders: [X-Usuario-Id, X-Usuario-Email]
     prefixo-acesso:
       stripPrefix:
         prefixes: [/api/acesso]
@@ -26,3 +42,7 @@ http:
       loadBalancer:
         servers:
           - url: http://videos:8080
+    web:
+      loadBalancer:
+        servers:
+          - url: http://web:8080

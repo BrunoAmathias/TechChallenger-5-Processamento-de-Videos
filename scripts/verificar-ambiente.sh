@@ -19,15 +19,32 @@ conferir() {
 
 codigo() {
     local url="$1"
-    curl -s -o /dev/null -w '%{http_code}' "$url"
+    shift
+    curl -s -o /dev/null -w '%{http_code}' "$@" "$url"
+}
+
+enviar_json() {
+    local caminho="$1" corpo="$2"
+    curl -s -H 'Content-Type: application/json' -d "$corpo" "$gateway$caminho"
 }
 
 conferir "acesso responde pelo gateway" 200 "$(codigo "$gateway/api/acesso/saude/pronto")"
-conferir "videos responde pelo gateway" 200 "$(codigo "$gateway/api/videos/saude/pronto")"
+conferir "página inicial responde" 200 "$(codigo "$gateway/")"
 conferir "processador não tem rota pública" 404 "$(codigo "$gateway/api/processador/saude/pronto")"
 conferir "notificador não tem rota pública" 404 "$(codigo "$gateway/api/notificador/saude/pronto")"
 
-for servico in acesso videos processador notificador; do
+email="verificacao-$(date +%s)-$RANDOM@exemplo.com"
+senha="senha-$RANDOM-$RANDOM"
+enviar_json /api/acesso/usuarios "{\"nome\":\"Verificação\",\"email\":\"$email\",\"senha\":\"$senha\"}" >/dev/null
+token=$(enviar_json /api/acesso/entrar "{\"email\":\"$email\",\"senha\":\"$senha\"}" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+
+conferir "videos recusa chamada sem token" 401 "$(codigo "$gateway/api/videos/saude/pronto")"
+conferir "videos recusa token adulterado" 401 "$(codigo "$gateway/api/videos/saude/pronto" -H "Authorization: Bearer ${token}x")"
+conferir "videos recusa identidade forjada" 401 "$(codigo "$gateway/api/videos/saude/pronto" -H 'X-Usuario-Id: 1')"
+conferir "videos aceita o token do login" 200 "$(codigo "$gateway/api/videos/saude/pronto" -H "Authorization: Bearer $token")"
+conferir "rota interna do acesso não é pública" 404 "$(codigo "$gateway/api/acesso/interno/verificar" -H "Authorization: Bearer $token")"
+
+for servico in web acesso videos processador notificador; do
     conferir "$servico não roda como root" 10001 "$(docker compose exec -T "$servico" id -u)"
 done
 

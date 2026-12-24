@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FIAP X | Imagens dos seus vídeos</title>
+  <link rel="icon" href="/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/estilo.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header class="topo">
+    <span class="marca">FIAP <b>X</b></span>
+    <div id="sessao" class="sessao" hidden>
+      <span id="nome-usuario"></span>
+      <button id="sair" type="button" class="secundario">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tela-acesso" class="acesso" hidden>
+      <h1 id="titulo-acesso">Entrar</h1>
+      <p id="aviso" class="aviso" role="alert" hidden></p>
+
+      <form id="form-entrar" novalidate>
+        <label for="entrar-email">E-mail</label>
+        <input id="entrar-email" name="email" type="email" autocomplete="username" required>
+        <label for="entrar-senha">Senha</label>
+        <input id="entrar-senha" name="senha" type="password" autocomplete="current-password" required>
+        <button type="submit">Entrar</button>
+        <p class="alternar">Ainda não tem conta? <button type="button" class="link" data-ir-para="cadastrar">Criar conta</button></p>
+      </form>
+
+      <form id="form-cadastrar" novalidate hidden>
+        <label for="cadastrar-nome">Nome</label>
+        <input id="cadastrar-nome" name="nome" autocomplete="name" maxlength="100" aria-describedby="erro-nome" required>
+        <p id="erro-nome" class="erro" data-campo="nome"></p>
+        <label for="cadastrar-email">E-mail</label>
+        <input id="cadastrar-email" name="email" type="email" autocomplete="username" aria-describedby="erro-email" required>
+        <p id="erro-email" class="erro" data-campo="email"></p>
+        <label for="cadastrar-senha">Senha</label>
+        <input id="cadastrar-senha" name="senha" type="password" autocomplete="new-password" aria-describedby="dica-senha erro-senha" required>
+        <p id="dica-senha" class="dica">Pelo menos 8 caracteres.</p>
+        <p id="erro-senha" class="erro" data-campo="senha"></p>
+        <button type="submit">Criar conta</button>
+        <p class="alternar">Já tem conta? <button type="button" class="link" data-ir-para="entrar">Entrar</button></p>
+      </form>
+    </section>
+
+    <section id="tela-videos" hidden>
+      <h1>Seus vídeos</h1>
+      <p class="vazio">Você ainda não enviou nenhum vídeo.</p>
+    </section>
+  </main>
+</body>
+</html>

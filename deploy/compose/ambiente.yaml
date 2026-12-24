@@ -19,6 +19,7 @@ services:
     depends_on:
       acesso: { condition: service_healthy }
       videos: { condition: service_healthy }
+      web: { condition: service_healthy }
     restart: unless-stopped
 
   acesso:
@@ -26,8 +27,14 @@ services:
     build: { context: ., target: servico, args: { SERVICO: acesso } }
     environment:
       BANCO_URL: postgres://acesso:${ACESSO_BANCO_SENHA:?defina no .env}@postgres:5432/acesso?sslmode=disable
+      TOKEN_CHAVE: ${TOKEN_CHAVE:?defina no .env}
+      COOKIE_SEGURO: nao # o ambiente local não usa HTTPS
     depends_on:
       postgres: { condition: service_healthy }
+
+  web:
+    <<: *servico
+    build: { context: ., target: servico, args: { SERVICO: web } }
 
   videos:
     <<: *servico
