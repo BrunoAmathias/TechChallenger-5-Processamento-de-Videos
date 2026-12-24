@@ -68,15 +68,12 @@ func (c *Carteiro) Enviar(ctx context.Context, falha dominio.Falha) error {
 	// O pacote smtp não conhece contexto: fechar a conexão é o que interrompe o envio.
 	parar := context.AfterFunc(ctx, func() { _ = conexao.Close() })
 	defer parar()
-	cliente, err := smtp.NewClient(conexao, c.maquina)
+	cliente, err := c.iniciar(conexao)
 	if err != nil {
-		return errors.Join(fmt.Errorf("iniciar a conversa com o servidor de e-mail: %w", err), conexao.Close())
+		return errors.Join(err, conexao.Close())
 	}
 	defer cliente.Close() //nolint:errcheck // depois do Quit, já está fechado
 
-	if err := c.autenticar(cliente); err != nil {
-		return err
-	}
 	if err := entregar(cliente, c.remetente.Address, destinatario.Address, mensagem); err != nil {
 		return err
 	}
@@ -85,19 +82,24 @@ func (c *Carteiro) Enviar(ctx context.Context, falha dominio.Falha) error {
 	return nil
 }
 
-func (c *Carteiro) autenticar(cliente *smtp.Client) error {
+// iniciar abre a conversa com o servidor, protege a conexão e se identifica. Sem TLS, só
+// envia para a caixa de teste local: o pacote smtp se recusa a mandar a senha aberta.
+func (c *Carteiro) iniciar(conexao net.Conn) (*smtp.Client, error) {
+	cliente, err := smtp.NewClient(conexao, c.maquina)
+	if err != nil {
+		return nil, fmt.Errorf("iniciar a conversa com o servidor de e-mail: %w", err)
+	}
 	if c.cfg.Seguro {
 		if err := cliente.StartTLS(&tls.Config{ServerName: c.maquina, MinVersion: tls.VersionTLS12}); err != nil {
-			return fmt.Errorf("proteger a conexão com o servidor de e-mail: %w", err)
+			return nil, fmt.Errorf("proteger a conexão com o servidor de e-mail: %w", err)
 		}
 	}
-	if c.cfg.Usuario == "" {
-		return nil
+	if c.cfg.Usuario != "" {
+		if err := cliente.Auth(smtp.PlainAuth("", c.cfg.Usuario, c.cfg.Senha, c.maquina)); err != nil {
+			return nil, fmt.Errorf("autenticar no servidor de e-mail: %w", err)
+		}
 	}
-	if err := cliente.Auth(smtp.PlainAuth("", c.cfg.Usuario, c.cfg.Senha, c.maquina)); err != nil {
-		return fmt.Errorf("autenticar no servidor de e-mail: %w", err)
-	}
-	return nil
+	return cliente, nil
 }
 
 func entregar(cliente *smtp.Client, remetente, destinatario string, mensagem []byte) error {
