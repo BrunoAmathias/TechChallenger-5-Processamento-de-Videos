@@ -7,14 +7,14 @@ O usuário envia vídeos, acompanha o status e baixa um `.zip` com as imagens ex
 | Fase | Entrega | Situação |
 |---|---|---|
 | 1 | Arquitetura, ambiente local e CI | Pronta para validação |
-| 2 | Cadastro e login | A fazer |
+| 2 | Cadastro e login | Pronta para validação |
 | 3 | Envio de vídeos e lista de status | A fazer |
 | 4 | Processamento em paralelo e download | A fazer |
 | 5 | E-mail em caso de erro | A fazer |
 | 6 | Kubernetes, monitoramento e teste de pico | A fazer |
 | 7 | Deploy automático e documentação final | A fazer |
 
-Nesta fase os serviços sobem, conferem suas dependências e respondem às verificações de saúde. As funções de negócio chegam nas próximas.
+Já é possível criar uma conta e entrar. O envio de vídeos chega na Fase 3.
 
 ## Como executar
 
@@ -26,8 +26,7 @@ docker compose up -d --build --wait
 
 | Endereço | O que é |
 |---|---|
-| http://localhost:8080/api/acesso/saude/pronto | Saúde do serviço de acesso |
-| http://localhost:8080/api/videos/saude/pronto | Saúde do serviço de vídeos |
+| http://localhost:8080 | Aplicação |
 | http://localhost:15672 | Painel do RabbitMQ (`fiapx` / `fiapx-local`) |
 
 Para conferir o ambiente inteiro (no Windows, use o Git Bash ou o WSL):
@@ -42,11 +41,13 @@ As senhas do [`.env.example`](.env.example) servem apenas para o ambiente local.
 
 ## Testes
 
-Com o Go instalado, na versão indicada em `go.mod`:
+Com o Go instalado, na versão indicada em `go.mod`, e o Docker em execução:
 
 ```sh
-go test ./...
+./scripts/testar.sh
 ```
+
+O script inicia um PostgreSQL descartável para os testes de integração. Com `go test ./...`, eles são pulados.
 
 O [CI](.github/workflows/ci.yml) roda a cada pull request: análise do código, vulnerabilidades conhecidas, testes com cobertura mínima de 80% e o ambiente completo no Docker Compose.
 
@@ -54,11 +55,12 @@ O [CI](.github/workflows/ci.yml) roda a cada pull request: análise do código, 
 
 ```
 servicos/              um diretório por microsserviço
+  web/                 páginas usadas pelo navegador
   acesso/              cadastro, login e token
   videos/              envio, status e download
   processador/         extração das imagens e geração do .zip
   notificador/         aviso ao usuário em caso de erro
-internal/plataforma/   código técnico comum: configuração, logs, saúde e servidor HTTP
+internal/plataforma/   código técnico comum: configuração, logs, banco, saúde e HTTP
 deploy/                scripts de criação dos bancos, das filas e rotas do gateway
 docs/                  arquitetura e decisões
 ```
@@ -67,4 +69,5 @@ docs/                  arquitetura e decisões
 
 - [Arquitetura](docs/arquitetura.md)
 - [Decisões de arquitetura](docs/adr/)
-- Scripts de criação de recursos: [bancos](deploy/postgres/01-criar-bancos.sh) e [filas](deploy/rabbitmq/definitions.json)
+- [API](docs/api.md)
+- Scripts de criação de recursos: [bancos](deploy/postgres/01-criar-bancos.sh), [tabelas do acesso](servicos/acesso/migracoes/) e [filas](deploy/rabbitmq/definitions.json)

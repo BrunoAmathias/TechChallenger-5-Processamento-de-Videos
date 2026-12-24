@@ -7,7 +7,21 @@ cd "$(dirname "$0")/.."
 
 minimo=80
 perfil=$(mktemp)
-trap 'rm -f "$perfil"' EXIT
+postgres=""
+limpar() {
+    rm -f "$perfil"
+    if [[ -n "$postgres" ]]; then docker rm -fv "$postgres" >/dev/null; fi
+}
+trap limpar EXIT
+
+# Os testes de integração usam um PostgreSQL descartável, na versão do ambiente.
+if [[ -z "${TESTE_POSTGRES_URL:-}" ]]; then
+    imagem=$(sed -n 's/^ *image: \(postgres:.*\)$/\1/p' deploy/compose/ambiente.yaml)
+    postgres=$(docker run -d -e POSTGRES_PASSWORD=teste -p 127.0.0.1::5432 "$imagem")
+    porta=$(docker port "$postgres" 5432/tcp | cut -d: -f2)
+    until docker exec "$postgres" pg_isready -q -h 127.0.0.1 -U postgres; do sleep 0.5; done
+    export TESTE_POSTGRES_URL="postgres://postgres:teste@127.0.0.1:$porta/postgres?sslmode=disable"
+fi
 
 go test -race -coverpkg=./... -coverprofile="$perfil" ./...
 

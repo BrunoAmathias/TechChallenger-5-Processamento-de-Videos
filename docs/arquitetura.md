@@ -9,6 +9,7 @@ Este documento descreve a arquitetura completa. O [README](../README.md) mostra 
 ```mermaid
 flowchart TB
     usuario([Navegador]) --> gateway[Gateway<br/>Traefik]
+    gateway --> web[Web<br/>páginas]
     gateway --> acesso[Acesso]
     gateway --> videos[Vídeos]
     acesso --> bda[(PostgreSQL<br/>acesso)]
@@ -25,12 +26,37 @@ flowchart TB
 
 | Serviço | Responsabilidade | Dados próprios |
 |---|---|---|
+| Web | Páginas usadas pelo navegador | Nenhum |
 | Acesso | Cadastro, login e emissão do token | Usuários e hash das senhas |
 | Vídeos | Envio, status e download, sempre restritos ao dono do vídeo | Vídeos, status e eventos a publicar |
 | Processador | Extração de uma imagem por segundo e geração do `.zip` | Nenhum |
 | Notificador | E-mail ao usuário quando um vídeo falha | Avisos já enviados |
 
 Nenhum serviço acessa o banco de outro. Cada um tem seu usuário no PostgreSQL, sem permissão de conexão nos demais bancos.
+
+## Login e rotas protegidas
+
+```mermaid
+sequenceDiagram
+    actor U as Usuário
+    participant G as Gateway
+    participant A as Acesso
+    participant V as Vídeos
+    U->>G: e-mail e senha
+    G->>A: entrar
+    A-->>U: token em cookie HttpOnly
+    U->>G: rota de vídeos, com o token
+    G->>A: o token é válido?
+    alt válido
+        A-->>G: identificação do usuário
+        G->>V: requisição com X-Usuario-Id
+        V-->>U: resposta
+    else inválido ou ausente
+        A-->>U: 401
+    end
+```
+
+A [decisão 006](adr/006-autenticacao.md) explica a escolha e seus limites.
 
 ## Do envio ao download
 
